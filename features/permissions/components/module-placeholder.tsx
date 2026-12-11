@@ -20,6 +20,7 @@ import { useAppSelector } from "@/store/hooks";
 
 import { selectPermissions } from "../permissions.selectors";
 import {
+  formatComponentKey,
   getEnabledComponents,
   getModuleByKey,
   getParentMenu,
@@ -126,14 +127,14 @@ export function ModulePlaceholder({ moduleKey }: ModulePlaceholderProps) {
           <ul className="mt-5 space-y-2">
             {enabledComponents.map((component) => (
               <li
-                key={component._id}
+                key={component.componentKey}
                 className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-slate-800">
-                      {component.componentName}
+                      {formatComponentKey(component.componentKey)}
                     </p>
                     <p className="truncate font-mono text-[11px] text-slate-400">
                       {component.componentKey}

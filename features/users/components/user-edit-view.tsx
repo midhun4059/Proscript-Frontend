@@ -4,19 +4,24 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { AlertCircle, ArrowLeft, LoaderCircle } from "lucide-react";
+import { AlertCircle, ArrowLeft, LoaderCircle, Power } from "lucide-react";
 
 import { AccessDeniedCard } from "@/components/ui/access-denied-card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { refreshPermissions } from "@/features/auth/auth.actions";
+import { selectAuthUser } from "@/features/auth/auth.selectors";
 import { useHasComponentPermission } from "@/features/permissions/permissions.hooks";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { getInitials } from "@/lib/utils/format";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 import {
   getRoleOptions,
   getUserById,
   updateUser,
+  updateUserStatus,
 } from "../users.api";
 import type { ManagedUser, RoleOption } from "../users.types";
 import type { UserFormValues } from "../users.validation";
@@ -29,7 +34,13 @@ type UserEditViewProps = {
 
 export function UserEditView({ userId }: UserEditViewProps) {
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const currentUser = useAppSelector(selectAuthUser);
   const canEdit = useHasComponentPermission("user_management", "user_edit");
+  const canActivate = useHasComponentPermission(
+    "user_management",
+    "user_activate",
+  );
 
   const [user, setUser] = useState<ManagedUser | null>(null);
   const [roles, setRoles] = useState<RoleOption[]>([]);
@@ -37,6 +48,8 @@ export function UserEditView({ userId }: UserEditViewProps) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [statusSaving, setStatusSaving] = useState(false);
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -129,6 +142,25 @@ export function UserEditView({ userId }: UserEditViewProps) {
     router.push(`/users/${userId}` as Route);
   }
 
+  async function handleStatusChange() {
+    if (!user) {
+      return;
+    }
+
+    setStatusSaving(true);
+
+    try {
+      const updated = await updateUserStatus(user._id, !user.isActive);
+      setUser(updated);
+      setStatusOpen(false);
+      void refreshPermissions(dispatch);
+    } catch {
+      // The API client surfaces the backend message as a toast.
+    } finally {
+      setStatusSaving(false);
+    }
+  }
+
   if (!canEdit) {
     return (
       <div className="space-y-6">
@@ -146,6 +178,9 @@ export function UserEditView({ userId }: UserEditViewProps) {
       </div>
     );
   }
+
+  const isSelf = user ? user._id === currentUser?._id : false;
+  const selfDeactivation = isSelf && user?.isActive === true;
 
   return (
     <div className="space-y-6">
@@ -229,15 +264,61 @@ export function UserEditView({ userId }: UserEditViewProps) {
                 </span>
                 <StatusBadge active={user.isActive} />
               </div>
+
+              {canActivate ? (
+                <button
+                  type="button"
+                  onClick={() => setStatusOpen(true)}
+                  disabled={selfDeactivation}
+                  className={
+                    user.isActive
+                      ? "mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-600 shadow-sm transition hover:border-rose-300 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      : "mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  }
+                  title={
+                    selfDeactivation
+                      ? "You cannot deactivate your own account"
+                      : undefined
+                  }
+                >
+                  <Power className="size-4" />
+                  {user.isActive ? "Deactivate account" : "Activate account"}
+                </button>
+              ) : null}
+
+              {selfDeactivation ? (
+                <p className="mt-3 rounded-lg border border-dashed border-teal-200 bg-teal-50/60 px-3 py-2 text-xs leading-5 text-teal-800">
+                  This is your own account, so it cannot be deactivated here.
+                </p>
+              ) : null}
             </div>
 
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm leading-6 text-slate-500 shadow-sm">
-              Saving returns you to the user list. Use the power action on the
-              list or detail page to activate or deactivate the account.
+              Saving returns you to the user list. Use the power button above or
+              the action on the user list to activate or deactivate the account.
             </div>
           </aside>
         </div>
       )}
+
+      <ConfirmDialog
+        open={statusOpen}
+        title={user?.isActive ? "Deactivate account?" : "Activate account?"}
+        description={
+          user?.isActive
+            ? `${user.fullName} will no longer be able to sign in until the account is activated again.`
+            : `${user?.fullName ?? "This account"} will be able to sign in again with their existing password.`
+        }
+        confirmLabel={user?.isActive ? "Deactivate" : "Activate"}
+        tone={user?.isActive ? "danger" : "default"}
+        loading={statusSaving}
+        onConfirm={() => void handleStatusChange()}
+        onClose={() => {
+          if (!statusSaving) {
+            setStatusOpen(false);
+          }
+        }}
+      />
     </div>
   );
 }

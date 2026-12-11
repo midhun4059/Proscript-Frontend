@@ -6,6 +6,8 @@ import type { PermissionMenu } from "@/features/permissions/permissions.types";
  */
 const MODULE_ROUTE_OVERRIDES: Record<string, string> = {
   user_management: "/users",
+  menu_management: "/menus",
+  role_management: "/roles",
 };
 
 export function getModuleHref(

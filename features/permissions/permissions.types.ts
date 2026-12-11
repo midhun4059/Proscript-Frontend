@@ -1,8 +1,5 @@
 export type PermissionComponent = {
-  _id: string;
-  componentName: string;
   componentKey: string;
-  componentOrder: number;
   isEnabled: boolean;
 };
 
@@ -21,10 +18,7 @@ export type PermissionMenu = {
 export type PermissionRole = {
   _id: string;
   roleName: string;
-  description?: string;
-  defaultPageModuleId?: string | null;
-  isActive?: boolean;
-  isSystem?: boolean;
+  defaultPageModuleId: string | null;
 };
 
 export type RolePermissionsData = {

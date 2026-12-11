@@ -15,6 +15,12 @@ export function getEnabledComponents(menu: PermissionMenu) {
   return menu.components.filter((component) => component.isEnabled);
 }
 
+export function formatComponentKey(componentKey: string): string {
+  const words = componentKey.replace(/[_-]+/g, " ").trim();
+
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function getAccessibleMenus(
   menus: PermissionMenu[],
 ): PermissionMenu[] {

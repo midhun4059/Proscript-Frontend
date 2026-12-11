@@ -88,3 +88,18 @@ export async function logoutUser(dispatch: AppDispatch): Promise<void> {
     dispatch(clearSession());
   }
 }
+
+/**
+ * Re-fetch the current role permissions so the sidebar menu tree reflects
+ * activation changes immediately, without a full page reload.
+ */
+export async function refreshPermissions(
+  dispatch: AppDispatch,
+): Promise<void> {
+  try {
+    const permissions = await getMyPermissions();
+    dispatch(setPermissions(permissions));
+  } catch {
+    // Keep the current sidebar permissions if the refresh fails.
+  }
+}

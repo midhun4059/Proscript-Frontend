@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import {
   AlertCircle,
+  ChevronDown,
   Eye,
   Pencil,
   Plus,
@@ -21,11 +22,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { selectAuthUser } from "@/features/auth/auth.selectors";
+import { refreshPermissions } from "@/features/auth/auth.actions";
 import { useHasComponentPermission } from "@/features/permissions/permissions.hooks";
 import { getApiErrorMessage, isForbiddenError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils/cn";
 import { formatDateTime, getInitials } from "@/lib/utils/format";
-import { useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 import { getRoleOptions, getUsers, updateUserStatus } from "../users.api";
 import type { ManagedUser, RoleOption } from "../users.types";
@@ -34,6 +36,7 @@ import { getUserRoleName, matchesUserFilters } from "../users.utils";
 type StatusFilter = "all" | "active" | "inactive";
 
 export function UsersView() {
+  const dispatch = useAppDispatch();
   const currentUser = useAppSelector(selectAuthUser);
 
   const canViewCards = useHasComponentPermission(
@@ -55,6 +58,7 @@ export function UsersView() {
     "user_management",
     "user_view_by_id",
   );
+  const showActions = canViewDetail || canEdit || canActivate;
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<RoleOption[]>([]);
@@ -149,6 +153,7 @@ export function UsersView() {
         current.map((user) => (user._id === updated._id ? updated : user)),
       );
       setStatusTarget(null);
+      void refreshPermissions(dispatch);
     } catch {
       // The API client surfaces the backend message as a toast.
     } finally {
@@ -203,6 +208,7 @@ export function UsersView() {
         </div>
       ) : null}
 
+      {canViewCards ? (
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-4">
@@ -250,7 +256,9 @@ export function UsersView() {
           </div>
         </div>
       </section>
+      ) : null}
 
+      {canViewTable ? (
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -267,32 +275,44 @@ export function UsersView() {
             />
           </div>
 
-          <select
-            value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
-            className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10"
-            aria-label="Filter by role"
-          >
-            <option value="all">All roles</option>
-            {roles.map((role) => (
-              <option key={role._id} value={role._id}>
-                {role.roleName}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value)}
+              className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 sm:w-auto"
+              aria-label="Filter by role"
+            >
+              <option value="all">All roles</option>
+              {roles.map((role) => (
+                <option key={role._id} value={role._id}>
+                  {role.roleName}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            />
+          </div>
 
-          <select
-            value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as StatusFilter)
-            }
-            className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10"
-            aria-label="Filter by status"
-          >
-            <option value="all">All statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          <div className="relative">
+            <select
+              value={statusFilter}
+              onChange={(event) =>
+                setStatusFilter(event.target.value as StatusFilter)
+              }
+              className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 sm:w-auto"
+              aria-label="Filter by status"
+            >
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            />
+          </div>
         </div>
 
         {loading && users.length === 0 ? (
@@ -355,7 +375,9 @@ export function UsersView() {
                   <th className="px-5 py-3">Role</th>
                   <th className="px-5 py-3">Status</th>
                   <th className="px-5 py-3">Last login</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  {showActions ? (
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -396,57 +418,59 @@ export function UsersView() {
                           ? formatDateTime(user.lastLogin)
                           : "Never signed in"}
                       </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-1">
-                          {canViewDetail ? (
-                            <Link
-                              href={`/users/${user._id}` as Route}
-                              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                              aria-label={`View ${user.fullName}`}
-                              title="View user"
-                            >
-                              <Eye className="size-4" />
-                            </Link>
-                          ) : null}
-                          {canEdit ? (
-                            <Link
-                              href={`/users/${user._id}/edit` as Route}
-                              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                              aria-label={`Edit ${user.fullName}`}
-                              title="Edit user"
-                            >
-                              <Pencil className="size-4" />
-                            </Link>
-                          ) : null}
-                          {canActivate ? (
-                            <button
-                              type="button"
-                              onClick={() => setStatusTarget(user)}
-                              disabled={selfDeactivation}
-                              className={cn(
-                                "rounded-lg p-2 transition disabled:cursor-not-allowed disabled:opacity-40",
-                                user.isActive
-                                  ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                                  : "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
-                              )}
-                              aria-label={
-                                user.isActive
-                                  ? `Deactivate ${user.fullName}`
-                                  : `Activate ${user.fullName}`
-                              }
-                              title={
-                                selfDeactivation
-                                  ? "You cannot deactivate your own account"
-                                  : user.isActive
-                                    ? "Deactivate user"
-                                    : "Activate user"
-                              }
-                            >
-                              <Power className="size-4" />
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
+                      {showActions ? (
+                        <td className="px-5 py-4">
+                          <div className="flex items-center justify-end gap-1">
+                            {canViewDetail ? (
+                              <Link
+                                href={`/users/${user._id}` as Route}
+                                className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                                aria-label={`View ${user.fullName}`}
+                                title="View user"
+                              >
+                                <Eye className="size-4" />
+                              </Link>
+                            ) : null}
+                            {canEdit ? (
+                              <Link
+                                href={`/users/${user._id}/edit` as Route}
+                                className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                                aria-label={`Edit ${user.fullName}`}
+                                title="Edit user"
+                              >
+                                <Pencil className="size-4" />
+                              </Link>
+                            ) : null}
+                            {canActivate ? (
+                              <button
+                                type="button"
+                                onClick={() => setStatusTarget(user)}
+                                disabled={selfDeactivation}
+                                className={cn(
+                                  "rounded-lg p-2 transition disabled:cursor-not-allowed disabled:opacity-40",
+                                  user.isActive
+                                    ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                                    : "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
+                                )}
+                                aria-label={
+                                  user.isActive
+                                    ? `Deactivate ${user.fullName}`
+                                    : `Activate ${user.fullName}`
+                                }
+                                title={
+                                  selfDeactivation
+                                    ? "You cannot deactivate your own account"
+                                    : user.isActive
+                                      ? "Deactivate user"
+                                      : "Activate user"
+                                }
+                              >
+                                <Power className="size-4" />
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}
@@ -464,6 +488,7 @@ export function UsersView() {
           </div>
         ) : null}
       </section>
+      ) : null}
 
       <ConfirmDialog
         open={statusTarget !== null}

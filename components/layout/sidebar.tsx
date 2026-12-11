@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Route } from "next";
@@ -42,50 +44,92 @@ function ModuleNavItem({
   onNavigate,
   nested = false,
 }: ModuleNavItemProps) {
+  const [expanded, setExpanded] = useState(true);
   const href = getModuleHref(menu);
   const active = isCurrentPath(pathname, href);
+  const hasChildren = menu.children.length > 0;
 
-  if (menu.children.length > 0) {
+  if (hasChildren) {
     return (
-      <div className="space-y-1">
-        {hasModuleAccess(menu) ? (
-          <Link
-            href={href as Route}
-            onClick={onNavigate}
+      <div>
+        <div
+          className={cn(
+            "flex items-center gap-1 rounded-xl pr-2 transition",
+            active
+              ? "bg-blue-50 text-blue-700"
+              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+          )}
+        >
+          <span
+            aria-hidden="true"
             className={cn(
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
-              active
-                ? "bg-teal-50 text-teal-800"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+              "ml-1 flex size-9 shrink-0 items-center justify-center",
+              active ? "text-blue-700" : "text-slate-500",
             )}
           >
-            <ModuleIcon
-              name={menu.moduleIcon}
-              className="size-4.5 shrink-0"
-            />
-            <span className="flex-1">{menu.moduleName}</span>
-          </Link>
-        ) : (
-          <div className="flex items-center gap-3 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-            <ModuleIcon
-              name={menu.moduleIcon}
-              className="size-4 shrink-0"
-              strokeWidth={1.8}
-            />
-            <span>{menu.moduleName}</span>
-          </div>
-        )}
+            <ModuleIcon name={menu.moduleIcon} className="size-4.5" />
+          </span>
 
-        <div className="ml-5 space-y-1 border-l border-slate-200 pl-3">
-          {menu.children.map((child) => (
-            <ModuleNavItem
-              key={child._id}
-              menu={{ ...child, children: [] }}
-              pathname={pathname}
-              onNavigate={onNavigate}
-              nested
+          {hasModuleAccess(menu) ? (
+            <Link
+              href={href as Route}
+              onClick={onNavigate}
+              className="min-w-0 truncate py-2.5 text-sm font-medium"
+            >
+              {menu.moduleName}
+            </Link>
+          ) : (
+            <span className="min-w-0 truncate py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+              {menu.moduleName}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setExpanded((current) => !current)}
+            aria-expanded={expanded}
+            aria-label={
+              expanded
+                ? `Hide ${menu.moduleName} sub menus`
+                : `Show ${menu.moduleName} sub menus`
+            }
+            title={expanded ? "Hide sub menus" : "Show sub menus"}
+            className={cn(
+              "ml-1 flex size-6 shrink-0 items-center justify-center rounded-md transition hover:bg-slate-200/80",
+              active ? "text-blue-600" : "text-slate-400 hover:text-slate-700",
+            )}
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                "size-3.5 transition-transform duration-300 ease-out motion-reduce:transition-none",
+                expanded && "rotate-90",
+              )}
             />
-          ))}
+          </button>
+
+          <span className="min-w-0 flex-1" aria-hidden="true" />
+        </div>
+
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
+            expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="ml-[1.375rem] space-y-0.5 border-l border-slate-200 py-1 pl-3">
+              {menu.children.map((child) => (
+                <ModuleNavItem
+                  key={child._id}
+                  menu={{ ...child, children: [] }}
+                  pathname={pathname}
+                  onNavigate={onNavigate}
+                  nested
+                />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -96,18 +140,15 @@ function ModuleNavItem({
       href={href as Route}
       onClick={onNavigate}
       className={cn(
-        "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
-        nested && "py-2 text-[13px]",
+        "group flex items-center gap-3 rounded-xl px-3 font-medium transition",
+        nested ? "gap-2.5 py-2 text-xs" : "py-2.5 text-sm",
         active
-          ? "bg-teal-50 text-teal-800"
+          ? "bg-blue-50 text-blue-700"
           : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
       )}
     >
       <ModuleIcon name={menu.moduleIcon} className="size-4.5 shrink-0" />
       <span className="flex-1">{menu.moduleName}</span>
-      {active ? (
-        <ChevronRight className="size-3.5 text-teal-600" />
-      ) : null}
     </Link>
   );
 }
@@ -152,7 +193,7 @@ export function Sidebar({ onNavigate, onClose }: SidebarProps) {
           className={cn(
             "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
             pathname === "/dashboard"
-              ? "bg-teal-50 text-teal-800"
+              ? "bg-blue-50 text-blue-700"
               : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
           )}
         >

@@ -11,22 +11,18 @@ import {
   LoaderCircle,
   Mail,
   Pencil,
-  Power,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
 
 import { AccessDeniedCard } from "@/components/ui/access-denied-card";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { selectAuthUser } from "@/features/auth/auth.selectors";
 import { useHasComponentPermission } from "@/features/permissions/permissions.hooks";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDate, formatDateTime, getInitials } from "@/lib/utils/format";
-import { useAppSelector } from "@/store/hooks";
 
-import { getUserById, updateUserStatus } from "../users.api";
+import { getUserById } from "../users.api";
 import type { ManagedUser } from "../users.types";
 import { getUserRoleName } from "../users.utils";
 
@@ -35,24 +31,15 @@ type UserDetailViewProps = {
 };
 
 export function UserDetailView({ userId }: UserDetailViewProps) {
-  const currentUser = useAppSelector(selectAuthUser);
-
   const canViewDetail = useHasComponentPermission(
     "user_management",
     "user_view_by_id",
   );
   const canEdit = useHasComponentPermission("user_management", "user_edit");
-  const canActivate = useHasComponentPermission(
-    "user_management",
-    "user_activate",
-  );
 
   const [user, setUser] = useState<ManagedUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [statusOpen, setStatusOpen] = useState(false);
-  const [statusSaving, setStatusSaving] = useState(false);
 
   const loadUser = useCallback(() => {
     void Promise.allSettled([getUserById(userId)]).then(([result]) => {
@@ -101,25 +88,6 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
     setLoading(true);
     setError(null);
     loadUser();
-  }
-
-  async function handleStatusChange() {
-    if (!user) {
-      return;
-    }
-
-    setStatusSaving(true);
-    setError(null);
-
-    try {
-      const updated = await updateUserStatus(user._id, !user.isActive);
-      setUser(updated);
-      setStatusOpen(false);
-    } catch {
-      // The API client surfaces the backend message as a toast.
-    } finally {
-      setStatusSaving(false);
-    }
   }
 
   if (!canViewDetail) {
@@ -179,9 +147,6 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
     );
   }
 
-  const isSelf = user._id === currentUser?._id;
-  const selfDeactivation = isSelf && user.isActive;
-
   return (
     <div className="space-y-6">
       <Link
@@ -197,33 +162,15 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
         title={user.fullName}
         description="Review the account, its role, and its status."
         actions={
-          <>
-            {canEdit ? (
-              <Link
-                href={`/users/${user._id}/edit` as Route}
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
-              >
-                <Pencil className="size-4" />
-                Edit user
-              </Link>
-            ) : null}
-            {canActivate ? (
-              <button
-                type="button"
-                onClick={() => setStatusOpen(true)}
-                disabled={selfDeactivation}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
-                title={
-                  selfDeactivation
-                    ? "You cannot deactivate your own account"
-                    : undefined
-                }
-              >
-                <Power className="size-4" />
-                {user.isActive ? "Deactivate" : "Activate"}
-              </button>
-            ) : null}
-          </>
+          canEdit ? (
+            <Link
+              href={`/users/${user._id}/edit` as Route}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+            >
+              <Pencil className="size-4" />
+              Edit user
+            </Link>
+          ) : null
         }
       />
 
@@ -318,32 +265,6 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
           </p>
         </section>
       </div>
-
-      {isSelf ? (
-        <div className="rounded-2xl border border-dashed border-teal-200 bg-teal-50/60 p-4 text-sm leading-6 text-teal-800">
-          This is your own account. ProScript prevents you from deactivating
-          yourself.
-        </div>
-      ) : null}
-
-      <ConfirmDialog
-        open={statusOpen}
-        title={user.isActive ? "Deactivate account?" : "Activate account?"}
-        description={
-          user.isActive
-            ? `${user.fullName} will no longer be able to sign in until the account is activated again.`
-            : `${user.fullName} will be able to sign in again with their existing password.`
-        }
-        confirmLabel={user.isActive ? "Deactivate" : "Activate"}
-        tone={user.isActive ? "danger" : "default"}
-        loading={statusSaving}
-        onConfirm={() => void handleStatusChange()}
-        onClose={() => {
-          if (!statusSaving) {
-            setStatusOpen(false);
-          }
-        }}
-      />
     </div>
   );
 }
