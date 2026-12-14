@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import {
   AlertCircle,
+  Eye,
   KeyRound,
   Layers3,
   Pencil,
@@ -22,12 +23,11 @@ import { useHasComponentPermission } from "@/features/permissions/permissions.ho
 import { getApiErrorMessage, isForbiddenError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils/cn";
 
-import { getRolePermissionSummaries, getRoles } from "../roles.api";
-import type { ManagedRole, RolePermissionSummary } from "../roles.types";
+import { getRolePermissionSummaries } from "../roles.api";
+import type { RolePermissionSummary } from "../roles.types";
 import {
   getRoleDefaultPageLabel,
   matchesRoleSearch,
-  mergeRoleListRows,
 } from "../roles.utils";
 
 export function RolesView() {
@@ -45,39 +45,13 @@ export function RolesView() {
     "role_management",
     "role_actions",
   );
-  const showActions = canManage;
+  const canViewDetail = canViewTable;
+  const showActions = canViewDetail || canManage;
 
-  const [roles, setRoles] = useState<ManagedRole[]>([]);
-  const [summaries, setSummaries] = useState<RolePermissionSummary[]>([]);
+  const [rows, setRows] = useState<RolePermissionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-
-  const applyResults = useCallback(
-    (
-      rolesResult: PromiseSettledResult<ManagedRole[]>,
-      summariesResult: PromiseSettledResult<RolePermissionSummary[]>,
-    ) => {
-      if (rolesResult.status === "fulfilled") {
-        setRoles(rolesResult.value);
-        setError(null);
-      } else {
-        setRoles([]);
-        setError(
-          isForbiddenError(rolesResult.reason)
-            ? "Your role does not include access to the role directory."
-            : getApiErrorMessage(rolesResult.reason),
-        );
-      }
-
-      setSummaries(
-        summariesResult.status === "fulfilled" ? summariesResult.value : [],
-      );
-
-      setLoading(false);
-    },
-    [],
-  );
 
   useEffect(() => {
     if (!canViewList) {
@@ -86,24 +60,34 @@ export function RolesView() {
 
     let cancelled = false;
 
-    void Promise.allSettled([
-      getRoles(),
-      getRolePermissionSummaries(),
-    ]).then(([rolesResult, summariesResult]) => {
-      if (!cancelled) {
-        applyResults(rolesResult, summariesResult);
-      }
-    });
+    void getRolePermissionSummaries()
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+
+        setRows(result);
+        setError(null);
+        setLoading(false);
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) {
+          return;
+        }
+
+        setRows([]);
+        setError(
+          isForbiddenError(reason)
+            ? "Your role does not include access to the role directory."
+            : getApiErrorMessage(reason),
+        );
+        setLoading(false);
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [applyResults, canViewList]);
-
-  const rows = useMemo(
-    () => mergeRoleListRows(roles, summaries),
-    [roles, summaries],
-  );
+  }, [canViewList]);
 
   const filteredRows = useMemo(
     () => rows.filter((role) => matchesRoleSearch(role, search)),
@@ -232,7 +216,7 @@ export function RolesView() {
           </div>
         </div>
 
-        {loading && roles.length === 0 ? (
+        {loading && rows.length === 0 ? (
           <div className="space-y-3 p-5">
             {Array.from({ length: 4 }).map((_, index) => (
               <div
@@ -343,22 +327,34 @@ export function RolesView() {
                     </td>
 
                     <td className="px-5 py-4">
-                      <StatusBadge active={role.isActive} />
+                      <StatusBadge active={role.isActive ?? true} />
                     </td>
 
                     {showActions ? (
                       <td className="px-5 py-4">
                         <div className="flex items-center justify-end gap-1">
-                          <Link
-                            href={`/roles/${role._id}/edit` as Route}
-                            className={cn(
-                              "rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900",
-                            )}
-                            aria-label={`Edit ${role.roleName}`}
-                            title="Edit role & permissions"
-                          >
-                            <Pencil className="size-4" />
-                          </Link>
+                          {canViewDetail ? (
+                            <Link
+                              href={`/roles/${role._id}` as Route}
+                              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                              aria-label={`View ${role.roleName} permissions`}
+                              title="View role permissions"
+                            >
+                              <Eye className="size-4" />
+                            </Link>
+                          ) : null}
+                          {canManage ? (
+                            <Link
+                              href={`/roles/${role._id}/edit` as Route}
+                              className={cn(
+                                "rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900",
+                              )}
+                              aria-label={`Edit ${role.roleName}`}
+                              title="Edit role & permissions"
+                            >
+                              <Pencil className="size-4" />
+                            </Link>
+                          ) : null}
                         </div>
                       </td>
                     ) : null}

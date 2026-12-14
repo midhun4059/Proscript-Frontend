@@ -66,6 +66,8 @@ type MenuFormProps = {
   error: string | null;
   onSubmit: (values: MenuFormValues) => Promise<void>;
   onCancel: () => void;
+  onDeleteComponent?: (component: MenuFormComponentValues) => void;
+  deletingComponentId?: string | null;
 };
 
 const inputClassName =
@@ -87,6 +89,8 @@ export function MenuForm({
   error,
   onSubmit,
   onCancel,
+  onDeleteComponent,
+  deletingComponentId = null,
 }: MenuFormProps) {
   const schema = useMemo(() => createMenuFormSchema(), []);
   const fallbackComponents: MenuFormComponentValues[] = [
@@ -541,30 +545,58 @@ export function MenuForm({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
                   Component {index + 1}
                 </p>
-                {field._id ? (
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2 py-1 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200"
-                    title="Delete this component from the menu details page"
-                  >
-                    <Lock className="size-3.5" />
-                    Saved
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => remove(index)}
-                    disabled={submitting || fields.length === 1}
-                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-label={`Remove component ${index + 1}`}
-                    title={
-                      fields.length === 1
-                        ? "A menu needs at least one component"
-                        : "Remove component"
-                    }
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                )}
+                {(() => {
+                  const isSaved = Boolean(field._id);
+                  const isDeleting =
+                    isSaved && deletingComponentId === field._id;
+                  const disabled = isSaved
+                    ? !onDeleteComponent || submitting || Boolean(deletingComponentId)
+                    : submitting || fields.length === 1;
+
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isSaved) {
+                          if (field._id && onDeleteComponent) {
+                            onDeleteComponent({
+                              _id: field._id,
+                              componentName:
+                                getValues(`components.${index}.componentName`) ?? "",
+                              componentKey:
+                                getValues(`components.${index}.componentKey`) ?? "",
+                              componentOrder:
+                                getValues(`components.${index}.componentOrder`) ?? String(index + 1),
+                            });
+                          }
+                          return;
+                        }
+
+                        remove(index);
+                      }}
+                      disabled={disabled}
+                      className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                      aria-label={
+                        isSaved
+                          ? `Delete component ${index + 1}`
+                          : `Remove component ${index + 1}`
+                      }
+                      title={
+                        isSaved
+                          ? "Delete component"
+                          : fields.length === 1
+                            ? "A menu needs at least one component"
+                            : "Remove component"
+                      }
+                    >
+                      {isDeleting ? (
+                        <LoaderCircle className="size-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="size-4" />
+                      )}
+                    </button>
+                  );
+                })()}
               </div>
 
               {field._id ? (

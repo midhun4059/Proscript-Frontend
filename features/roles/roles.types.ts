@@ -19,6 +19,7 @@ export type RolePermissionSummary = {
   _id: string;
   roleName: string;
   description?: string;
+  defaultPageModuleId?: RoleDefaultPageReference | string | null;
   isSystem?: boolean;
   isActive?: boolean;
   permissionCount: number;

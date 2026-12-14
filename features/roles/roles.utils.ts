@@ -6,8 +6,7 @@ import type {
   PermissionPayloadItem,
   PermissionSelection,
   PermissionStats,
-  RoleListRow,
-  RolePermissionSummary,
+  RolePermissionsResponse,
 } from "./roles.types";
 import type { RoleFormValues } from "./roles.validation";
 
@@ -198,7 +197,24 @@ export function getDefaultPageOptions(
   return options;
 }
 
-export function getRoleDefaultPageId(role: ManagedRole): string {
+export function toManagedRole(
+  result: RolePermissionsResponse,
+): ManagedRole {
+  return {
+    _id: result.role._id,
+    roleName: result.role.roleName,
+    description: result.role.description,
+    defaultPageModuleId: result.role.defaultPageModuleId ?? null,
+    isSystem: result.role.isSystem,
+    isActive: result.role.isActive ?? true,
+  };
+}
+
+type RoleDefaultPageSource = {
+  defaultPageModuleId?: ManagedRole["defaultPageModuleId"];
+};
+
+export function getRoleDefaultPageId(role: RoleDefaultPageSource): string {
   if (!role.defaultPageModuleId) {
     return "";
   }
@@ -208,7 +224,7 @@ export function getRoleDefaultPageId(role: ManagedRole): string {
     : role.defaultPageModuleId._id;
 }
 
-export function getRoleDefaultPageLabel(role: ManagedRole): string {
+export function getRoleDefaultPageLabel(role: RoleDefaultPageSource): string {
   if (!role.defaultPageModuleId) {
     return "No default page";
   }
@@ -228,30 +244,13 @@ export function buildRolePayload(values: RoleFormValues) {
   };
 }
 
-export function mergeRoleListRows(
-  roles: ManagedRole[],
-  summaries: RolePermissionSummary[],
-): RoleListRow[] {
-  const summaryById = new Map(
-    summaries.map((summary) => [summary._id, summary]),
-  );
-
-  return roles.map((role) => {
-    const summary = summaryById.get(role._id);
-    const isLocked = summary?.isLocked ?? role.roleName === "Super Admin";
-
-    return {
-      ...role,
-      permissionCount: summary?.permissionCount ?? 0,
-      permissionConfigured:
-        summary?.permissionConfigured ?? isLocked,
-      isLocked,
-    };
-  });
-}
 
 export function matchesRoleSearch(
-  role: RoleListRow,
+  role: {
+    roleName: string;
+    description?: string;
+    defaultPageModuleId?: ManagedRole["defaultPageModuleId"];
+  },
   search: string,
 ): boolean {
   const term = search.trim().toLowerCase();

@@ -4,7 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { AlertCircle, ArrowLeft, LoaderCircle, Power } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  LoaderCircle,
+  Power,
+  ShieldAlert,
+} from "lucide-react";
 
 import { AccessDeniedCard } from "@/components/ui/access-denied-card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -14,14 +20,21 @@ import { refreshPermissions } from "@/features/auth/auth.actions";
 import { useHasComponentPermission } from "@/features/permissions/permissions.hooks";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { useAppDispatch } from "@/store/hooks";
+import { cn } from "@/lib/utils/cn";
 
 import {
+  deleteMenuComponent,
+  getComponentDeletionImpact,
   getMenuById,
   getMenus,
   updateMenu,
   updateMenuStatus,
 } from "../menus.api";
-import type { ManagedMenu } from "../menus.types";
+import type {
+  ComponentDeletionImpact,
+  ManagedMenu,
+  MenuComponent,
+} from "../menus.types";
 import { getActiveChildCount, toMenuPayload } from "../menus.utils";
 import type { MenuFormValues } from "../menus.validation";
 import { MenuForm } from "./menu-form";
@@ -64,6 +77,13 @@ export function MenuEditView({ menuId }: MenuEditViewProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<MenuComponent | null>(null);
+  const [deleteImpact, setDeleteImpact] =
+    useState<ComponentDeletionImpact | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactError, setImpactError] = useState<string | null>(null);
+  const [deleteSaving, setDeleteSaving] = useState(false);
 
   const applyResults = useCallback(
     (
@@ -171,6 +191,78 @@ export function MenuEditView({ menuId }: MenuEditViewProps) {
     }
   }
 
+  async function requestComponentDelete(component: {
+    _id?: string;
+    componentName: string;
+    componentKey: string;
+    componentOrder: string;
+  }) {
+    if (!component._id || !menu) {
+      return;
+    }
+
+    const target: MenuComponent = {
+      _id: component._id,
+      componentName: component.componentName,
+      componentKey: component.componentKey,
+      componentOrder: Number(component.componentOrder) || 0,
+    };
+
+    setDeleteTarget(target);
+    setDeleteImpact(null);
+    setImpactError(null);
+    setImpactLoading(true);
+
+    try {
+      const impact = await getComponentDeletionImpact(menu._id, component._id);
+      setDeleteImpact(impact);
+    } catch (error) {
+      setImpactError(getApiErrorMessage(error));
+    } finally {
+      setImpactLoading(false);
+    }
+  }
+
+  function closeDeleteDialog() {
+    if (deleteSaving || impactLoading) {
+      return;
+    }
+
+    setDeleteTarget(null);
+    setDeleteImpact(null);
+    setImpactError(null);
+  }
+
+  async function handleComponentDelete() {
+    if (!deleteTarget?._id || !menu) {
+      return;
+    }
+
+    setDeleteSaving(true);
+
+    try {
+      await deleteMenuComponent(menu._id, deleteTarget._id);
+      setMenu((current) =>
+        current
+          ? {
+              ...current,
+              components: current.components.filter(
+                (component) => component._id !== deleteTarget._id,
+              ),
+            }
+          : current,
+      );
+      setDeleteTarget(null);
+      setDeleteImpact(null);
+      setImpactError(null);
+      void refreshPermissions(dispatch);
+    } catch {
+      // The API client surfaces the backend message as a toast.
+    } finally {
+      setDeleteSaving(false);
+    }
+  }
+
   const activeChildren = menu ? getActiveChildCount(menus, menu._id) : 0;
   const deactivationBlocked = menu?.isActive === true && activeChildren > 0;
 
@@ -236,6 +328,7 @@ export function MenuEditView({ menuId }: MenuEditViewProps) {
         <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
           <section>
             <MenuForm
+              key={`${menu._id}-${menu.updatedAt ?? ""}-${menu.components.length}`}
               mode="edit"
               menus={menus}
               menuId={menu._id}
@@ -244,6 +337,10 @@ export function MenuEditView({ menuId }: MenuEditViewProps) {
               error={submitError}
               onSubmit={handleSubmit}
               onCancel={handleCancel}
+              onDeleteComponent={(component) => void requestComponentDelete(component)}
+              deletingComponentId={
+                impactLoading || deleteSaving ? deleteTarget?._id ?? null : null
+              }
             />
           </section>
 
@@ -309,9 +406,9 @@ export function MenuEditView({ menuId }: MenuEditViewProps) {
             </div>
 
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm leading-6 text-slate-500 shadow-sm">
-              Saved components keep their permissions. To remove an existing
-              component, open the menu details page and delete it there after
-              reviewing which roles are affected.
+              Deleting a saved component checks which roles have it enabled
+              before removal. Unsaved components can be removed from the form
+              directly.
             </div>
           </aside>
         </div>
@@ -335,6 +432,115 @@ export function MenuEditView({ menuId }: MenuEditViewProps) {
           }
         }}
       />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete component?"
+        description={
+          impactLoading
+            ? "Checking which roles currently have this component enabled..."
+            : impactError
+              ? "The deletion impact could not be loaded. Close this dialog and try again."
+              : deleteImpact
+                ? deleteImpact.affectedPermissionCount > 0
+                  ? `${deleteImpact.component.componentName} is enabled for ${deleteImpact.affectedRoleCount} role${
+                      deleteImpact.affectedRoleCount === 1 ? "" : "s"
+                    }. Deleting it also removes ${deleteImpact.affectedPermissionCount} role permission record${
+                      deleteImpact.affectedPermissionCount === 1 ? "" : "s"
+                    }.`
+                  : `${deleteImpact.component.componentName} is not enabled for any role yet.`
+                : "This component will be removed from the menu."
+        }
+        confirmLabel="Delete component"
+        tone="danger"
+        loading={impactLoading || deleteSaving}
+        confirmDisabled={impactLoading || Boolean(impactError) || !deleteImpact}
+        onConfirm={() => void handleComponentDelete()}
+        onClose={closeDeleteDialog}
+      >
+        {deleteTarget ? (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Component
+              </p>
+              <p className="mt-1 text-sm font-semibold text-slate-800">
+                {deleteTarget.componentName}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                {deleteTarget.componentKey}
+              </p>
+            </div>
+
+            {impactLoading ? (
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-500">
+                <LoaderCircle className="size-4 animate-spin text-teal-600" />
+                Loading affected roles...
+              </div>
+            ) : impactError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm leading-6 text-rose-700"
+              >
+                {impactError}
+              </div>
+            ) : deleteImpact ? (
+              <div className="rounded-xl border border-slate-200 bg-white">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-3.5 py-3">
+                  <p className="text-sm font-medium text-slate-800">
+                    Roles with this component enabled
+                  </p>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {deleteImpact.affectedRoleCount}
+                  </span>
+                </div>
+
+                {deleteImpact.affectedRoles.length > 0 ? (
+                  <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto">
+                    {deleteImpact.affectedRoles.map((role, index) => (
+                      <li
+                        key={role.roleId ?? `${role.roleName ?? "role"}-${index}`}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm text-slate-700">
+                            {role.roleName ?? "Unknown role"}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                            role.isEnabled === false
+                              ? "bg-slate-100 text-slate-500"
+                              : "bg-emerald-50 text-emerald-700",
+                          )}
+                        >
+                          {role.isEnabled === false ? "Disabled" : "Enabled"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="px-3.5 py-3 text-sm text-slate-500">
+                    No roles currently have this component enabled.
+                  </p>
+                )}
+              </div>
+            ) : null}
+
+            {!impactLoading && !impactError && deleteImpact ? (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-5 text-amber-800">
+                <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+                <p>
+                  This action cannot be undone. The component will be removed
+                  from the menu and its related permission records will be
+                  deleted.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

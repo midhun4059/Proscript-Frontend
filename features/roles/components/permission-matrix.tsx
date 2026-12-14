@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { Layers3, Minus, ShieldCheck } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronDown, Layers3, Minus, ShieldCheck } from "lucide-react";
 
 import { ModuleIcon } from "@/components/ui/module-icon";
 import { cn } from "@/lib/utils/cn";
@@ -20,8 +20,9 @@ type PermissionMatrixProps = {
   menus: PermissionMatrixMenu[];
   selection: PermissionSelection;
   disabled?: boolean;
-  onToggleComponents: (componentIds: string[], enabled: boolean) => void;
-  onToggleComponent: (componentId: string) => void;
+  readOnly?: boolean;
+  onToggleComponents?: (componentIds: string[], enabled: boolean) => void;
+  onToggleComponent?: (componentId: string) => void;
 };
 
 type PermissionSwitchProps = {
@@ -85,13 +86,40 @@ function PermissionSwitch({
   );
 }
 
+type PermissionValueBadgeProps = {
+  enabled: boolean;
+};
+
+function PermissionValueBadge({ enabled }: PermissionValueBadgeProps) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1",
+        enabled
+          ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
+          : "bg-slate-100 text-slate-500 ring-slate-200",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 rounded-full",
+          enabled ? "bg-emerald-500" : "bg-slate-400",
+        )}
+      />
+      {enabled ? "On" : "Off"}
+    </span>
+  );
+}
+
 type MenuPermissionBlockProps = {
   node: PermissionMenuNode;
   depth: number;
   selection: PermissionSelection;
   disabled: boolean;
-  onToggleComponents: (componentIds: string[], enabled: boolean) => void;
-  onToggleComponent: (componentId: string) => void;
+  readOnly: boolean;
+  onToggleComponents?: (componentIds: string[], enabled: boolean) => void;
+  onToggleComponent?: (componentId: string) => void;
 };
 
 function MenuPermissionBlock({
@@ -99,11 +127,15 @@ function MenuPermissionBlock({
   depth,
   selection,
   disabled,
+  readOnly,
   onToggleComponents,
   onToggleComponent,
 }: MenuPermissionBlockProps) {
+  const [expanded, setExpanded] = useState(true);
   const state = getMenuSelectionState(node.toggleComponentIds, selection);
   const topLevel = depth === 0;
+  const hasContent =
+    node.components.length > 0 || node.children.length > 0;
 
   return (
     <div
@@ -141,6 +173,32 @@ function MenuPermissionBlock({
             >
               {node.moduleName}
             </p>
+
+            {hasContent ? (
+              <button
+                type="button"
+                onClick={() => setExpanded((current) => !current)}
+                aria-expanded={expanded}
+                aria-label={
+                  expanded
+                    ? `Hide components in ${node.moduleName}`
+                    : `Show components in ${node.moduleName}`
+                }
+                title={
+                  expanded ? "Hide components" : "Show components"
+                }
+                className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 transition-transform",
+                    expanded ? "" : "-rotate-90",
+                  )}
+                />
+              </button>
+            ) : null}
+
             {node.children.length > 0 ? (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                 {node.children.length} sub menu
@@ -154,7 +212,7 @@ function MenuPermissionBlock({
           </p>
         </div>
 
-        {state.total > 0 ? (
+        {!readOnly && state.total > 0 ? (
           <PermissionSwitch
             checked={state.all}
             indeterminate={state.some}
@@ -165,13 +223,13 @@ function MenuPermissionBlock({
                 : `Enable every component in ${node.moduleName}`
             }
             onToggle={() =>
-              onToggleComponents(node.toggleComponentIds, !state.all)
+              onToggleComponents?.(node.toggleComponentIds, !state.all)
             }
           />
         ) : null}
       </div>
 
-      {node.components.length > 0 ? (
+      {expanded && node.components.length > 0 ? (
         <div
           className={cn(
             "border-t border-slate-100",
@@ -193,15 +251,19 @@ function MenuPermissionBlock({
                     </p>
                   </div>
 
-                  <PermissionSwitch
-                    size="sm"
-                    checked={enabled}
-                    disabled={disabled}
-                    label={`${enabled ? "Disable" : "Enable"} ${
-                      component.componentName
-                    }`}
-                    onToggle={() => onToggleComponent(component._id)}
-                  />
+                  {readOnly ? (
+                    <PermissionValueBadge enabled={enabled} />
+                  ) : (
+                    <PermissionSwitch
+                      size="sm"
+                      checked={enabled}
+                      disabled={disabled}
+                      label={`${enabled ? "Disable" : "Enable"} ${
+                        component.componentName
+                      }`}
+                      onToggle={() => onToggleComponent?.(component._id)}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -209,7 +271,7 @@ function MenuPermissionBlock({
         </div>
       ) : null}
 
-      {node.children.length > 0 ? (
+      {expanded && node.children.length > 0 ? (
         <div className="space-y-2 border-t border-slate-100 p-3 sm:p-4">
           {node.children.map((child) => (
             <MenuPermissionBlock
@@ -218,6 +280,7 @@ function MenuPermissionBlock({
               depth={depth + 1}
               selection={selection}
               disabled={disabled}
+              readOnly={readOnly}
               onToggleComponents={onToggleComponents}
               onToggleComponent={onToggleComponent}
             />
@@ -232,6 +295,7 @@ export function PermissionMatrix({
   menus,
   selection,
   disabled = false,
+  readOnly = false,
   onToggleComponents,
   onToggleComponent,
 }: PermissionMatrixProps) {
@@ -255,25 +319,25 @@ export function PermissionMatrix({
               Permissions
             </h2>
             <p className="mt-1 text-xs leading-5 text-slate-500">
-              Toggle a menu to control every component inside it. A menu stays
-              hidden from the sidebar until at least one of its components is
-              enabled.
+              {readOnly
+                ? "Component permissions saved for this role. On means the role can use that component in the application."
+                : "Toggle a menu to control every component inside it. A menu stays hidden from the sidebar until at least one of its components is enabled."}
             </p>
           </div>
         </div>
 
-        {!disabled && menus.length > 0 ? (
+        {!disabled && !readOnly && menus.length > 0 ? (
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => onToggleComponents(allComponentIds, true)}
+              onClick={() => onToggleComponents?.(allComponentIds, true)}
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
             >
               Enable all
             </button>
             <button
               type="button"
-              onClick={() => onToggleComponents(allComponentIds, false)}
+              onClick={() => onToggleComponents?.(allComponentIds, false)}
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
             >
               Clear all
@@ -286,10 +350,12 @@ export function PermissionMatrix({
         <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-8 text-center text-sm text-slate-500">
           <Layers3 className="mx-auto size-6 text-slate-400" />
           <p className="mt-3 font-medium text-slate-700">
-            No active menus to configure
+            No active menus to {readOnly ? "show" : "configure"}
           </p>
           <p className="mt-1 text-xs">
-            Create at least one active menu before assigning permissions.
+            {readOnly
+              ? "There are no active menus available for this role yet."
+              : "Create at least one active menu before assigning permissions."}
           </p>
         </div>
       ) : (
@@ -301,6 +367,7 @@ export function PermissionMatrix({
               depth={0}
               selection={selection}
               disabled={disabled}
+              readOnly={readOnly}
               onToggleComponents={onToggleComponents}
               onToggleComponent={onToggleComponent}
             />

@@ -41,6 +41,7 @@ import {
   getRoleDefaultPageId,
   selectionFromMenus,
   setComponentsEnabled,
+  toManagedRole,
 } from "../roles.utils";
 import type { RoleFormValues } from "../roles.validation";
 import { PermissionMatrix } from "./permission-matrix";
@@ -50,17 +51,6 @@ import { RoleForm } from "./role-form";
 type RoleEditViewProps = {
   roleId: string;
 };
-
-function toManagedRole(result: RolePermissionsResponse): ManagedRole {
-  return {
-    _id: result.role._id,
-    roleName: result.role.roleName,
-    description: result.role.description,
-    defaultPageModuleId: result.role.defaultPageModuleId ?? null,
-    isSystem: result.role.isSystem,
-    isActive: result.role.isActive ?? true,
-  };
-}
 
 function selectionChanged(
   menus: PermissionMatrixMenu[],

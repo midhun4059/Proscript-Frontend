@@ -15,11 +15,9 @@ import {
   ListChecks,
   LoaderCircle,
   Pencil,
-  Trash2,
 } from "lucide-react";
 
 import { AccessDeniedCard } from "@/components/ui/access-denied-card";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useHasComponentPermission } from "@/features/permissions/permissions.hooks";
@@ -27,17 +25,8 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils/cn";
 import { formatDateTime } from "@/lib/utils/format";
 
-import {
-  deleteMenuComponent,
-  getComponentDeletionImpact,
-  getMenuById,
-  getMenus,
-} from "../menus.api";
-import type {
-  ComponentDeletionImpact,
-  ManagedMenu,
-  MenuComponent,
-} from "../menus.types";
+import { getMenuById, getMenus } from "../menus.api";
+import type { ManagedMenu } from "../menus.types";
 import {
   getChildren,
   getMenuTypeLabel,
@@ -64,12 +53,6 @@ export function MenuDetailView({ menuId }: MenuDetailViewProps) {
   const [menus, setMenus] = useState<ManagedMenu[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  const [deleteTarget, setDeleteTarget] = useState<MenuComponent | null>(null);
-  const [deleteImpact, setDeleteImpact] =
-    useState<ComponentDeletionImpact | null>(null);
-  const [impactLoading, setImpactLoading] = useState(false);
-  const [deleteSaving, setDeleteSaving] = useState(false);
 
   const applyResults = useCallback(
     (
@@ -126,52 +109,7 @@ export function MenuDetailView({ menuId }: MenuDetailViewProps) {
     );
   }
 
-  async function requestComponentDelete(component: MenuComponent) {
-    if (!component._id || !menu) {
-      return;
-    }
 
-    setDeleteTarget(component);
-    setDeleteImpact(null);
-    setImpactLoading(true);
-
-    try {
-      const impact = await getComponentDeletionImpact(menu._id, component._id);
-      setDeleteImpact(impact);
-    } catch {
-      setDeleteTarget(null);
-    } finally {
-      setImpactLoading(false);
-    }
-  }
-
-  async function handleComponentDelete() {
-    if (!deleteTarget?._id || !menu) {
-      return;
-    }
-
-    setDeleteSaving(true);
-
-    try {
-      await deleteMenuComponent(menu._id, deleteTarget._id);
-      setMenu((current) =>
-        current
-          ? {
-              ...current,
-              components: current.components.filter(
-                (component) => component._id !== deleteTarget._id,
-              ),
-            }
-          : current,
-      );
-      setDeleteTarget(null);
-      setDeleteImpact(null);
-    } catch {
-      // The API client surfaces the backend message as a toast.
-    } finally {
-      setDeleteSaving(false);
-    }
-  }
 
   if (!canView) {
     return (
@@ -374,15 +312,12 @@ export function MenuDetailView({ menuId }: MenuDetailViewProps) {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left">
+            <table className="w-full min-w-[560px] text-left">
               <thead>
                 <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  <th className="px-5 py-3">Order</th>
                   <th className="px-5 py-3">Component</th>
                   <th className="px-5 py-3">Key</th>
-                  <th className="px-5 py-3">Order</th>
-                  {canManage ? (
-                    <th className="px-5 py-3 text-right">Actions</th>
-                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -395,31 +330,15 @@ export function MenuDetailView({ menuId }: MenuDetailViewProps) {
                       key={component._id ?? component.componentKey}
                       className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"
                     >
+                      <td className="px-5 py-4 text-sm text-slate-500">
+                        {component.componentOrder}
+                      </td>
                       <td className="px-5 py-4 text-sm font-medium text-slate-800">
                         {component.componentName}
                       </td>
                       <td className="px-5 py-4 font-mono text-xs text-slate-500">
                         {component.componentKey}
                       </td>
-                      <td className="px-5 py-4 text-sm text-slate-500">
-                        {component.componentOrder}
-                      </td>
-                      {canManage ? (
-                        <td className="px-5 py-4">
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => void requestComponentDelete(component)}
-                              disabled={!component._id}
-                              className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
-                              aria-label={`Delete ${component.componentName}`}
-                              title="Delete component"
-                            >
-                              <Trash2 className="size-4" />
-                            </button>
-                          </div>
-                        </td>
-                      ) : null}
                     </tr>
                   ))}
               </tbody>
@@ -455,33 +374,7 @@ export function MenuDetailView({ menuId }: MenuDetailViewProps) {
         </section>
       ) : null}
 
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        title="Delete component?"
-        description={
-          impactLoading
-            ? "Checking which roles use this component..."
-            : deleteImpact
-              ? deleteImpact.affectedPermissionCount > 0
-                ? `${deleteImpact.component.componentName} is enabled for ${deleteImpact.affectedRoleCount} role${
-                    deleteImpact.affectedRoleCount === 1 ? "" : "s"
-                  }. Deleting it also removes ${deleteImpact.affectedPermissionCount} role permission record${
-                    deleteImpact.affectedPermissionCount === 1 ? "" : "s"
-                  }. This cannot be undone.`
-                : `${deleteImpact.component.componentName} is not enabled for any role yet. Deleting it cannot be undone.`
-              : "This component will be removed from the menu."
-        }
-        confirmLabel="Delete component"
-        tone="danger"
-        loading={impactLoading || deleteSaving}
-        onConfirm={() => void handleComponentDelete()}
-        onClose={() => {
-          if (!deleteSaving && !impactLoading) {
-            setDeleteTarget(null);
-            setDeleteImpact(null);
-          }
-        }}
-      />
+
     </div>
   );
 }
