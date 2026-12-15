@@ -54,3 +54,32 @@ export type ComponentDeletionImpact = {
     isEnabled?: boolean;
   }[];
 };
+
+export type MenusPagination = {
+  totalMenus: number;
+  currentPage: number;
+  totalPages: number;
+  limit: number;
+};
+
+export type MenusSummary = {
+  totalMenus: number;
+  activeMenus: number;
+  inactiveMenus: number;
+  primaryMenus?: number;
+  secondaryMenus?: number;
+};
+
+export type MenusListResponse = {
+  menus: ManagedMenu[];
+  pagination: MenusPagination;
+  summary?: MenusSummary;
+};
+
+export type MenusQuery = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  isActive?: boolean;
+  menuType?: MenuType;
+};

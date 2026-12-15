@@ -6,10 +6,23 @@ import type {
   ManagedUser,
   RoleOption,
   UpdateUserPayload,
+  UsersListResponse,
+  UsersQuery,
 } from "./users.types";
 
 export async function getUsers(): Promise<ManagedUser[]> {
   const response = await apiClient.get<ApiEnvelope<ManagedUser[]>>("/users");
+
+  return response.data.data;
+}
+
+export async function getUsersList(
+  query: UsersQuery = {},
+): Promise<UsersListResponse> {
+  const response = await apiClient.get<ApiEnvelope<UsersListResponse>>(
+    "/users",
+    { params: query },
+  );
 
   return response.data.data;
 }

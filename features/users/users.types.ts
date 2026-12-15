@@ -42,3 +42,30 @@ export type UpdateUserPayload = {
   email?: string;
   roleId?: string;
 };
+
+export type UsersPagination = {
+  totalUsers: number;
+  currentPage: number;
+  totalPages: number;
+  limit: number;
+};
+
+export type UsersSummary = {
+  totalUsers: number;
+  activeUsers: number;
+  inactiveUsers: number;
+};
+
+export type UsersListResponse = {
+  users: ManagedUser[];
+  pagination: UsersPagination;
+  summary?: UsersSummary;
+};
+
+export type UsersQuery = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  isActive?: boolean;
+  roleId?: string;
+};

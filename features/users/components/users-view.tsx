@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import {
@@ -29,11 +29,13 @@ import { cn } from "@/lib/utils/cn";
 import { formatDateTime, getInitials } from "@/lib/utils/format";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
-import { getRoleOptions, getUsers, updateUserStatus } from "../users.api";
-import type { ManagedUser, RoleOption } from "../users.types";
-import { getUserRoleName, matchesUserFilters } from "../users.utils";
+import { getRoleOptions, getUsersList, updateUserStatus } from "../users.api";
+import type { ManagedUser, RoleOption, UsersSummary } from "../users.types";
+import { getUserRoleName } from "../users.utils";
 
 type StatusFilter = "all" | "active" | "inactive";
+
+const PAGE_LIMIT = 10;
 
 export function UsersView() {
   const dispatch = useAppDispatch();
@@ -62,9 +64,18 @@ export function UsersView() {
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<RoleOption[]>([]);
+  const [summary, setSummary] = useState<UsersSummary>({
+    totalUsers: 0,
+    activeUsers: 0,
+    inactiveUsers: 0,
+  });
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -72,68 +83,78 @@ export function UsersView() {
   const [statusTarget, setStatusTarget] = useState<ManagedUser | null>(null);
   const [statusSaving, setStatusSaving] = useState(false);
 
-  const applyResults = useCallback(
-    (
-      usersResult: PromiseSettledResult<ManagedUser[]>,
-      rolesResult: PromiseSettledResult<RoleOption[]>,
-    ) => {
-      if (usersResult.status === "fulfilled") {
-        setUsers(usersResult.value);
-        setError(null);
-      } else {
-        setUsers([]);
-        setError(
-          isForbiddenError(usersResult.reason)
-            ? "Your role does not include access to view the user directory."
-            : getApiErrorMessage(usersResult.reason),
-        );
-      }
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await getUsersList({
+        page,
+        limit: PAGE_LIMIT,
+        search: search.trim() || undefined,
+        roleId: roleFilter !== "all" ? roleFilter : undefined,
+        isActive: statusFilter === "all" ? undefined : statusFilter === "active",
+      });
 
-      if (rolesResult.status === "fulfilled") {
-        setRoles(rolesResult.value);
+      setUsers(result.users);
+      setTotalPages(result.pagination.totalPages || 1);
+      setTotalUsers(result.pagination.totalUsers);
+      if (result.summary) {
+        setSummary(result.summary);
       } else {
-        setRoles([]);
+        setSummary((current) => ({ ...current, totalUsers: result.pagination.totalUsers }));
       }
-
+      setError(null);
+    } catch (reason) {
+      setUsers([]);
+      setError(
+        isForbiddenError(reason)
+          ? "Your role does not include access to view the user directory."
+          : getApiErrorMessage(reason),
+      );
+    } finally {
       setLoading(false);
-    },
-    [],
-  );
+    }
+  }, [page, roleFilter, search, statusFilter]);
 
   useEffect(() => {
-    let cancelled = false;
+    if (!canViewList) {
+      return;
+    }
 
-    void Promise.allSettled([getUsers(), getRoleOptions()]).then(
-      ([usersResult, rolesResult]) => {
-        if (!cancelled) {
-          applyResults(usersResult, rolesResult);
-        }
-      },
-    );
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches remote data on filter/page changes.
+    void loadUsers();
+  }, [canViewList, loadUsers]);
+
+  useEffect(() => {
+    if (!canViewList) {
+      return;
+    }
+
+    let cancelled = false;
+    void getRoleOptions()
+      .then((result) => {
+        if (!cancelled) setRoles(result);
+      })
+      .catch(() => {
+        if (!cancelled) setRoles([]);
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [applyResults]);
+  }, [canViewList]);
 
-  const filteredUsers = useMemo(
-    () =>
-      users.filter((user) =>
-        matchesUserFilters(user, {
-          search,
-          roleId: roleFilter,
-          status: statusFilter,
-        }),
-      ),
-    [roleFilter, search, statusFilter, users],
-  );
-
-  const activeCount = users.filter((user) => user.isActive).length;
-  const inactiveCount = users.length - activeCount;
+  const activeCount = summary.activeUsers;
+  const inactiveCount = summary.inactiveUsers;
   const hasFilters =
     search.trim().length > 0 ||
     roleFilter !== "all" ||
     statusFilter !== "all";
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput);
+  }
 
   async function handleStatusChange() {
     if (!statusTarget) {
@@ -144,15 +165,9 @@ export function UsersView() {
     setError(null);
 
     try {
-      const updated = await updateUserStatus(
-        statusTarget._id,
-        !statusTarget.isActive,
-      );
-
-      setUsers((current) =>
-        current.map((user) => (user._id === updated._id ? updated : user)),
-      );
+      await updateUserStatus(statusTarget._id, !statusTarget.isActive);
       setStatusTarget(null);
+      await loadUsers();
       void refreshPermissions(dispatch);
     } catch {
       // The API client surfaces the backend message as a toast.
@@ -217,7 +232,7 @@ export function UsersView() {
                 Total users
               </p>
               <p className="mt-2 text-2xl font-semibold text-slate-950">
-                {users.length}
+                {summary.totalUsers}
               </p>
             </div>
             <span className="rounded-xl bg-slate-100 p-3 text-slate-600">
@@ -261,24 +276,24 @@ export function UsersView() {
       {canViewTable ? (
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400"
             />
             <input
               type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search by name, email, or role"
               className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10"
             />
-          </div>
+          </form>
 
           <div className="relative">
             <select
               value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
+              onChange={(event) => { setRoleFilter(event.target.value); setPage(1); }}
               className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 sm:w-auto"
               aria-label="Filter by role"
             >
@@ -298,9 +313,7 @@ export function UsersView() {
           <div className="relative">
             <select
               value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value as StatusFilter)
-              }
+              onChange={(event) => { setStatusFilter(event.target.value as StatusFilter); setPage(1); }}
               className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 sm:w-auto"
               aria-label="Filter by status"
             >
@@ -328,10 +341,24 @@ export function UsersView() {
           <div className="p-5">
             <EmptyState
               icon={<Users className="size-6" />}
-              title="No users yet"
-              description="Create the first account and assign a role to get started."
+              title={hasFilters ? "No users match these filters" : "No users yet"}
+              description={hasFilters ? "Try a different name, role, or status." : "Create the first account and assign a role to get started."}
               action={
-                canCreate ? (
+                hasFilters ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchInput("");
+                      setSearch("");
+                      setRoleFilter("all");
+                      setStatusFilter("all");
+                      setPage(1);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+                  >
+                    Clear filters
+                  </button>
+                ) : canCreate ? (
                   <Link
                     href={"/users/new" as Route}
                     className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
@@ -339,29 +366,6 @@ export function UsersView() {
                     <Plus className="size-4" />
                     Add user
                   </Link>
-                ) : null
-              }
-            />
-          </div>
-        ) : filteredUsers.length === 0 ? (
-          <div className="p-5">
-            <EmptyState
-              icon={<Search className="size-6" />}
-              title="No users match these filters"
-              description="Try a different name, role, or status."
-              action={
-                hasFilters ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch("");
-                      setRoleFilter("all");
-                      setStatusFilter("all");
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
-                  >
-                    Clear filters
-                  </button>
                 ) : null
               }
             />
@@ -381,7 +385,7 @@ export function UsersView() {
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map((user) => {
+                {users.map((user) => {
                   const isSelf = user._id === currentUser?._id;
                   const selfDeactivation = isSelf && user.isActive;
 
@@ -479,12 +483,29 @@ export function UsersView() {
           </div>
         )}
 
-        {filteredUsers.length > 0 ? (
-          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
-            <span>
-              Showing {filteredUsers.length} of {users.length} users
-            </span>
-            <span>{roles.length} roles available</span>
+        {users.length > 0 ? (
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500">
+              Showing page {page} of {totalPages} ({totalUsers} result{totalUsers === 1 ? "" : "s"})
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1 || loading}
+                className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                disabled={page >= totalPages || loading}
+                className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
           </div>
         ) : null}
       </section>

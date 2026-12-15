@@ -4,11 +4,24 @@ import type { ApiEnvelope } from "@/lib/api/errors";
 import type {
   ComponentDeletionImpact,
   ManagedMenu,
+  MenusListResponse,
+  MenusQuery,
   SaveMenuPayload,
 } from "./menus.types";
 
 export async function getMenus(): Promise<ManagedMenu[]> {
   const response = await apiClient.get<ApiEnvelope<ManagedMenu[]>>("/menus");
+
+  return response.data.data;
+}
+
+export async function getMenusList(
+  query: MenusQuery = {},
+): Promise<MenusListResponse> {
+  const response = await apiClient.get<ApiEnvelope<MenusListResponse>>(
+    "/menus",
+    { params: query },
+  );
 
   return response.data.data;
 }

@@ -106,3 +106,31 @@ export type PermissionStats = {
   enabledComponents: number;
   accessibleMenus: number;
 };
+
+export type RolesPagination = {
+  totalRoles: number;
+  currentPage: number;
+  totalPages: number;
+  limit: number;
+};
+
+export type RolesSummary = {
+  totalRoles: number;
+  activeRoles: number;
+  inactiveRoles: number;
+  configuredRoles?: number;
+  pendingRoles?: number;
+};
+
+export type RolePermissionSummariesResponse = {
+  roles: RolePermissionSummary[];
+  pagination: RolesPagination;
+  summary?: RolesSummary;
+};
+
+export type RolesQuery = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  isActive?: boolean;
+};

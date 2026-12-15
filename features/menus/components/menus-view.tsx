@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import {
@@ -29,16 +29,14 @@ import { getApiErrorMessage, isForbiddenError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils/cn";
 import { useAppDispatch } from "@/store/hooks";
 
-import { getMenus, updateMenuStatus } from "../menus.api";
-import type { ManagedMenu, MenuType } from "../menus.types";
-import {
-  getActiveChildCount,
-  getMenuTypeLabel,
-  matchesMenuFilters,
-} from "../menus.utils";
+import { getMenus, getMenusList, updateMenuStatus } from "../menus.api";
+import type { ManagedMenu, MenuType, MenusSummary } from "../menus.types";
+import { getActiveChildCount, getMenuTypeLabel } from "../menus.utils";
 
 type TypeFilter = "all" | MenuType;
 type StatusFilter = "all" | "active" | "inactive";
+
+const PAGE_LIMIT = 10;
 
 export function MenusView() {
   const dispatch = useAppDispatch();
@@ -56,9 +54,21 @@ export function MenusView() {
   const canCreate = useHasComponentPermission("menu_management", "add_menu");
 
   const [menus, setMenus] = useState<ManagedMenu[]>([]);
+  const [allMenus, setAllMenus] = useState<ManagedMenu[]>([]);
+  const [summary, setSummary] = useState<MenusSummary>({
+    totalMenus: 0,
+    activeMenus: 0,
+    inactiveMenus: 0,
+    primaryMenus: 0,
+    secondaryMenus: 0,
+  });
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalMenus, setTotalMenus] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -66,56 +76,67 @@ export function MenusView() {
   const [statusTarget, setStatusTarget] = useState<ManagedMenu | null>(null);
   const [statusSaving, setStatusSaving] = useState(false);
 
-  const applyMenus = useCallback(
-    (result: PromiseSettledResult<ManagedMenu[]>) => {
-      if (result.status === "fulfilled") {
-        setMenus(result.value);
-        setError(null);
+  const loadMenus = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await getMenusList({
+        page,
+        limit: PAGE_LIMIT,
+        search: search.trim() || undefined,
+        menuType: typeFilter === "all" ? undefined : typeFilter,
+        isActive: statusFilter === "all" ? undefined : statusFilter === "active",
+      });
+      setMenus(result.menus);
+      setTotalPages(result.pagination.totalPages || 1);
+      setTotalMenus(result.pagination.totalMenus);
+      if (result.summary) {
+        setSummary(result.summary);
       } else {
-        setMenus([]);
-        setError(
-          isForbiddenError(result.reason)
-            ? "Your role does not include access to view menu management."
-            : getApiErrorMessage(result.reason),
-        );
+        setSummary((current) => ({ ...current, totalMenus: result.pagination.totalMenus }));
       }
-
+      setError(null);
+    } catch (reason) {
+      setMenus([]);
+      setError(
+        isForbiddenError(reason)
+          ? "Your role does not include access to view menu management."
+          : getApiErrorMessage(reason),
+      );
+    } finally {
       setLoading(false);
-    },
-    [],
-  );
+    }
+  }, [page, search, statusFilter, typeFilter]);
 
   useEffect(() => {
-    let cancelled = false;
+    if (!canViewList) {
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches remote data on filter/page changes.
+    void loadMenus();
+  }, [canViewList, loadMenus]);
 
-    void Promise.allSettled([getMenus()]).then(([result]) => {
-      if (!cancelled) {
-        applyMenus(result);
-      }
-    });
+  useEffect(() => {
+    if (!canViewList) {
+      return;
+    }
+
+    let cancelled = false;
+    void getMenus()
+      .then((result) => {
+        if (!cancelled) setAllMenus(result);
+      })
+      .catch(() => {
+        if (!cancelled) setAllMenus([]);
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [applyMenus]);
+  }, [canViewList]);
 
-  const filteredMenus = useMemo(
-    () =>
-      menus.filter((menu) =>
-        matchesMenuFilters(menu, {
-          search,
-          type: typeFilter,
-          status: statusFilter,
-        }),
-      ),
-    [menus, search, statusFilter, typeFilter],
-  );
-
-  const primaryCount = menus.filter(
-    (menu) => menu.menuType === "primary",
-  ).length;
-  const secondaryCount = menus.length - primaryCount;
-  const inactiveCount = menus.filter((menu) => !menu.isActive).length;
+  const primaryCount = summary.primaryMenus ?? 0;
+  const secondaryCount = summary.secondaryMenus ?? 0;
+  const inactiveCount = summary.inactiveMenus;
   const hasFilters =
     search.trim().length > 0 ||
     typeFilter !== "all" ||
@@ -123,14 +144,18 @@ export function MenusView() {
 
   function requestStatusChange(menu: ManagedMenu) {
     if (
-      canManage &&
       menu.isActive &&
-      getActiveChildCount(menus, menu._id) > 0
+      getActiveChildCount(allMenus, menu._id) > 0
     ) {
       return;
     }
-
     setStatusTarget(menu);
+  }
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput);
   }
 
   async function handleStatusChange() {
@@ -141,19 +166,9 @@ export function MenusView() {
     setStatusSaving(true);
 
     try {
-      const updated = await updateMenuStatus(
-        statusTarget._id,
-        !statusTarget.isActive,
-      );
-
-      setMenus((current) =>
-        current.map((menu) =>
-          menu._id === updated._id
-            ? { ...menu, ...updated, components: menu.components }
-            : menu,
-        ),
-      );
+      await updateMenuStatus(statusTarget._id, !statusTarget.isActive);
       setStatusTarget(null);
+      await loadMenus();
       void refreshPermissions(dispatch);
     } catch {
       // The API client surfaces the backend message as a toast.
@@ -218,7 +233,7 @@ export function MenusView() {
                 Total menus
               </p>
               <p className="mt-2 text-2xl font-semibold text-slate-950">
-                {menus.length}
+                {summary.totalMenus}
               </p>
             </div>
             <span className="rounded-xl bg-slate-100 p-3 text-slate-600">
@@ -280,26 +295,27 @@ export function MenusView() {
       {canViewTable ? (
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400"
             />
             <input
               type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search by menu name, key, or URL"
               className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10"
             />
-          </div>
+          </form>
 
           <div className="relative">
             <select
               value={typeFilter}
-              onChange={(event) =>
-                setTypeFilter(event.target.value as TypeFilter)
-              }
+              onChange={(event) => {
+                setTypeFilter(event.target.value as TypeFilter);
+                setPage(1);
+              }}
               className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 sm:w-auto"
               aria-label="Filter by menu type"
             >
@@ -316,9 +332,10 @@ export function MenusView() {
           <div className="relative">
             <select
               value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value as StatusFilter)
-              }
+              onChange={(event) => {
+                setStatusFilter(event.target.value as StatusFilter);
+                setPage(1);
+              }}
               className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 sm:w-auto"
               aria-label="Filter by status"
             >
@@ -342,7 +359,7 @@ export function MenusView() {
               />
             ))}
           </div>
-        ) : menus.length === 0 ? (
+        ) : menus.length === 0 && !hasFilters ? (
           <div className="p-5">
             <EmptyState
               icon={<FolderTree className="size-6" />}
@@ -361,7 +378,7 @@ export function MenusView() {
               }
             />
           </div>
-        ) : filteredMenus.length === 0 ? (
+        ) : menus.length === 0 ? (
           <div className="p-5">
             <EmptyState
               icon={<Search className="size-6" />}
@@ -372,9 +389,11 @@ export function MenusView() {
                   <button
                     type="button"
                     onClick={() => {
+                      setSearchInput("");
                       setSearch("");
                       setTypeFilter("all");
                       setStatusFilter("all");
+                      setPage(1);
                     }}
                     className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
                   >
@@ -400,11 +419,10 @@ export function MenusView() {
                 </tr>
               </thead>
               <tbody>
-                {filteredMenus.map((menu, index) => {
+                {menus.map((menu, index) => {
                   const nested = menu.menuType === "secondary";
-                  const activeChildren = getActiveChildCount(menus, menu._id);
-                  const deactivationBlocked =
-                    menu.isActive && activeChildren > 0;
+                  const activeChildren = getActiveChildCount(allMenus, menu._id);
+                  const deactivationBlocked = menu.isActive && activeChildren > 0;
                   const menuComponents = menu.components ?? [];
                   const componentNames = menuComponents
                     .map((component) => component.componentName)
@@ -518,14 +536,29 @@ export function MenusView() {
           </div>
         )}
 
-        {filteredMenus.length > 0 ? (
-          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
-            <span>
-              Showing {filteredMenus.length} of {menus.length} menus
-            </span>
-            <span>
-              {primaryCount} primary · {secondaryCount} sub menus
-            </span>
+        {menus.length > 0 ? (
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500">
+              Showing page {page} of {totalPages} ({totalMenus} result{totalMenus === 1 ? "" : "s"})
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1 || loading}
+                className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                disabled={page >= totalPages || loading}
+                className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
           </div>
         ) : null}
       </section>

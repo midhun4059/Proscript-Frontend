@@ -6,14 +6,27 @@ import type {
   CreateRolePayload,
   ManagedRole,
   PermissionMatrixMenu,
+  RolePermissionSummariesResponse,
   RolePermissionSummary,
   RolePermissionsResponse,
+  RolesQuery,
   SavePermissionsPayload,
   UpdateRolePayload,
 } from "./roles.types";
 
 export async function getRoles(): Promise<ManagedRole[]> {
   const response = await apiClient.get<ApiEnvelope<ManagedRole[]>>("/roles");
+
+  return response.data.data;
+}
+
+export async function getRolePermissionSummariesList(
+  query: RolesQuery = {},
+): Promise<RolePermissionSummariesResponse> {
+  const response = await apiClient.get<ApiEnvelope<RolePermissionSummariesResponse>>(
+    "/permissions/roles",
+    { params: query },
+  );
 
   return response.data.data;
 }

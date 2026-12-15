@@ -237,13 +237,18 @@ export function MenuForm({
     index: number,
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    if (
-      getValues(`components.${index}.componentKey`).trim().length === 0
-    ) {
-      setValue(
-        `components.${index}.componentKey`,
-        slugifyKey(event.target.value),
-      );
+    const currentName = components?.[index]?.componentName ?? "";
+    const currentKey = components?.[index]?.componentKey ?? "";
+    const nextName = event.target.value;
+
+    // Auto-generate key from name while key is empty or still matches the auto-slugged name.
+    // Uses watched (pre-change) values to avoid RHF getValues timing issues.
+    if (!currentKey.trim() || currentKey === slugifyKey(currentName)) {
+      setValue(`components.${index}.componentKey`, slugifyKey(nextName), {
+        shouldDirty: true,
+        shouldTouch: true,
+        shouldValidate: true,
+      });
     }
   }
 
