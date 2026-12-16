@@ -1,0 +1,456 @@
+:global(:root) {
+  --opd-page: #f4f7fc;
+  --opd-surface: #ffffff;
+  --opd-primary: #155eef;
+  --opd-primary-hover: #004eeb;
+  --opd-text: #101828;
+  --opd-text-secondary: #475467;
+  --opd-text-muted: #667085;
+  --opd-text-subtle: #98a2b3;
+  --opd-border: #e4e7ec;
+  --opd-navy: #101b35;
+  --opd-navy-card: #1c2948;
+  --opd-navy-text: #f1f5f9;
+  --opd-navy-muted: #b8c4d9;
+}
+
+.textPrimary {
+  color: var(--opd-text);
+}
+
+.textSecondary {
+  color: var(--opd-text-secondary);
+}
+
+.textMuted {
+  color: var(--opd-text-muted);
+}
+
+.fieldIcon {
+  color: var(--opd-text-subtle);
+}
+
+.iconBadge {
+  background: #eff4ff;
+  color: var(--opd-primary);
+  border: 1px solid #d1e0ff;
+}
+
+.primaryButton {
+  background: var(--opd-primary);
+  color: #ffffff;
+  border: 1px solid var(--opd-primary);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+
+.primaryButton:hover {
+  background: var(--opd-primary-hover);
+  border-color: var(--opd-primary-hover);
+}
+
+.primaryButton:focus-visible {
+  outline: 2px solid rgba(21, 94, 239, 0.35);
+  outline-offset: 2px;
+}
+
+.secondaryButton {
+  background: #ffffff;
+  color: #344054;
+  border: 1px solid #d0d5dd;
+}
+
+.secondaryButton:hover {
+  border-color: #98a2b3;
+  color: var(--opd-text);
+}
+
+.queueSection {
+  background: var(--opd-navy);
+  color: var(--opd-navy-text);
+}
+
+.queuePrimary {
+  color: var(--opd-navy-text);
+}
+
+.queueMuted {
+  color: var(--opd-navy-muted);
+}
+
+.queueDatePill {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+
+.liveDot {
+  background: #22c55e;
+}
+
+.queueCard {
+  background: var(--opd-navy-card);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.queueSkeleton {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.queueListRow {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.queueTimePill {
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+
+.queuePurpleText {
+  color: #d8b4fe;
+}
+
+.queuePurpleIcon {
+  background: rgba(168, 85, 247, 0.15);
+  color: #d8b4fe;
+}
+
+.queueTealText {
+  color: #5eead4;
+}
+
+.queueTealIcon {
+  background: rgba(20, 184, 166, 0.15);
+  color: #5eead4;
+}
+
+.queueAmberText {
+  color: #fcd34d;
+}
+
+.queueAmberIcon {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+}
+
+.tableCard {
+  background: var(--opd-surface);
+  border: 1px solid var(--opd-border);
+}
+
+.toolbar {
+  background: var(--opd-surface);
+  border-bottom: 1px solid #eaecf0;
+}
+
+.field {
+  background: #ffffff;
+  border: 1px solid #d0d5dd;
+  color: #344054;
+}
+
+.field:focus {
+  border-color: var(--opd-primary);
+  box-shadow: 0 0 0 4px rgba(21, 94, 239, 0.1);
+  outline: none;
+}
+
+.field::placeholder {
+  color: var(--opd-text-subtle);
+}
+
+.tableHeader {
+  background: #f8fafc;
+  color: var(--opd-text-muted);
+}
+
+.tableRow {
+  background: #ffffff;
+  border-bottom: 1px solid #eaecf0;
+}
+
+.tableRow:hover {
+  background: #f8fafc;
+}
+
+.newBadge {
+  background: #eff8ff;
+  color: #175cd3;
+  border: 1px solid #b2ddff;
+}
+
+.severityPill {
+  border: 1px solid transparent;
+  font-weight: 600;
+}
+
+.severityMild {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.severityModerate {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.severitySevere {
+  background: #ffe4e6;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+
+.severityNone {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.statusControl {
+  min-height: 36px;
+  min-width: 172px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 9999px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.statusControl:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.statusControl:focus-visible {
+  outline: 2px solid rgba(21, 94, 239, 0.35);
+  outline-offset: 2px;
+}
+
+.statusList {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  margin-top: 6px;
+  width: 208px;
+  overflow: hidden;
+  border-radius: 12px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid var(--opd-border);
+  box-shadow: 0 20px 25px -5px rgba(16, 24, 40, 0.12);
+}
+
+.statusOption {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color 150ms ease;
+}
+
+.statusOptionSelected {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+
+.statusPill {
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+.statusScheduled {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+.statusScheduled:hover {
+  background: #d6eefd;
+}
+
+.statusArrived {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.statusArrived:hover {
+  background: #d1fae5;
+}
+
+.statusInConsultation {
+  background: #f3e8ff;
+  color: #7e22ce;
+  border-color: #e9d5ff;
+}
+
+.statusInConsultation:hover {
+  background: #ede0ff;
+}
+
+.statusCompleted {
+  background: #d1fae5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.statusCompleted:hover {
+  background: #c7f7df;
+}
+
+.statusCancelled {
+  background: #fee2e2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.statusCancelled:hover {
+  background: #fdd9d9;
+}
+
+.statusNoShow {
+  background: #ffedd5;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.statusNoShow:hover {
+  background: #ffe3c4;
+}
+
+.statusRescheduled {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.statusRescheduled:hover {
+  background: #fdeeb8;
+}
+
+.statusDefault {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.dotScheduled {
+  background: #0ea5e9;
+}
+
+.dotArrived {
+  background: #22c55e;
+}
+
+.dotInConsultation {
+  background: #a855f7;
+}
+
+.dotCompleted {
+  background: #10b981;
+}
+
+.dotCancelled {
+  background: #ef4444;
+}
+
+.dotNoShow {
+  background: #f97316;
+}
+
+.dotRescheduled {
+  background: #f59e0b;
+}
+
+.dotDefault {
+  background: #94a3b8;
+}
+
+.actionButton {
+  background: #ffffff;
+  color: #475467;
+  border: 1px solid #d0d5dd;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.actionButton:hover {
+  border-color: #98a2b3;
+  background: #f8fafc;
+  color: var(--opd-primary);
+}
+
+.actionButtonDanger:hover {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.consultButton {
+  background: var(--opd-primary);
+  color: #ffffff;
+  border: 1px solid var(--opd-primary);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.consultButton:hover {
+  background: var(--opd-primary-hover);
+  border-color: var(--opd-primary-hover);
+}
+
+.consultDisabled {
+  background: #f2f4f7;
+  color: var(--opd-text-subtle);
+  border: 1px solid var(--opd-border);
+  box-shadow: none;
+}
+
+.tableFooter {
+  background: #ffffff;
+  border-top: 1px solid #eaecf0;
+  color: var(--opd-text-muted);
+}
+
+.paginationButton {
+  background: #ffffff;
+  color: #344054;
+  border: 1px solid #d0d5dd;
+}
+
+.paginationButton:hover {
+  border-color: #98a2b3;
+  color: var(--opd-text);
+}
+
+.errorBanner {
+  background: #fef2f2;
+  color: #b42318;
+  border: 1px solid #fecaca;
+}
+
+.skeleton {
+  background: #f2f4f7;
+}
+
+.toast {
+  background: var(--opd-navy);
+  color: #ffffff;
+}

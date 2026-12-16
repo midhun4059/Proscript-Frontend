@@ -10,6 +10,7 @@ const MODULE_ROUTE_OVERRIDES: Record<string, string> = {
   role_management: "/roles",
   patient_management: "/patients",
   doctor_management: "/doctors",
+  appointment_management: "/appointments"
 };
 
 export function getModuleHref(
