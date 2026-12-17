@@ -76,6 +76,9 @@ type QueueCardProps = {
   appointments?: Appointment[];
   count?: number;
   countLabel?: string;
+  onCallToCabin?: (appointment: Appointment) => void;
+  updatingIds?: Set<string>;
+  callToCabinDisabled?: boolean;
 };
 
 function QueueCard({
@@ -90,6 +93,9 @@ function QueueCard({
   appointments,
   count,
   countLabel,
+  onCallToCabin,
+  updatingIds,
+  callToCabinDisabled = false,
 }: QueueCardProps) {
   const list = appointments ?? (appointment ? [appointment] : []);
 
@@ -188,6 +194,30 @@ function QueueCard({
             <Clock3 className="size-3.5" />
             {formatAppointmentTime(list[0].appointmentDateTime)}
           </p>
+          {onCallToCabin ? (
+            <button
+              type="button"
+              disabled={
+                callToCabinDisabled ||
+                (updatingIds?.has(list[0]._id) ?? false)
+              }
+              title={
+                callToCabinDisabled
+                  ? "Your role cannot change appointment status."
+                  : `Change ${getAppointmentPatientName(list[0])}'s status to In Consultation`
+              }
+              aria-label={`Call ${getAppointmentPatientName(list[0])} to cabin`}
+              onClick={() => onCallToCabin(list[0])}
+              className="mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#155EEF] px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#004EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/40 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-[#B8C4D9] disabled:shadow-none"
+            >
+              {updatingIds?.has(list[0]._id) ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : (
+                <Stethoscope className="size-3.5" />
+              )}
+              Call to Cabin
+            </button>
+          ) : null}
         </div>
       ) : (
         <p className={cn("mt-4 text-sm leading-6", styles.queueMuted)}>
@@ -488,6 +518,11 @@ function QueueCard({
             icon={<UserRound className="size-4" />}
             accentTextClass={styles.queueTealText}
             accentIconBgClass={styles.queueTealIcon}
+            onCallToCabin={(appointment) => {
+              void handleStatusChange(appointment, "In Consultation");
+            }}
+            updatingIds={statusUpdatingIds}
+            callToCabinDisabled={!canManageStatus}
           />
           <QueueCard
             title="Waiting Lounge"

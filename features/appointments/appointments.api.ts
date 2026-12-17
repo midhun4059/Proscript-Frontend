@@ -72,9 +72,9 @@ export async function updateAppointmentStatus(
 /**
  * Builds the live consultation queue from the existing filtered list API.
  * Queue order is driven by appointment time (API default sort: earliest first).
- * - In Consultation: current patient with status "In Consultation".
- * - Up Next: earliest arrived patient.
- * - Waiting Lounge: remaining arrived patients behind Up Next (max 3 shown).
+ * - In Consultation: current patient in the doctor's cabin.
+ * - Next to Consult: earliest arrived patient.
+ * - Waiting Lounge: remaining arrived patients behind Next to Consult (max 3 shown).
  */
 export async function getAppointmentQueue(
   appointmentDate: string,
@@ -82,7 +82,7 @@ export async function getAppointmentQueue(
   const [inConsultation, arrived] = await Promise.all([
     getAppointments({
       page: 1,
-      limit: 1,
+      limit: 100,
       appointmentDate,
       appointmentStatus: "In Consultation",
     }),
@@ -94,14 +94,23 @@ export async function getAppointmentQueue(
     }),
   ]);
 
-  const arrivedAppointments = arrived.appointments;
-  const nextPatient = arrivedAppointments[0] ?? null;
-  const waitingPatients = arrivedAppointments.slice(1, 4);
-  const waitingCount = Math.max(arrived.pagination.totalAppointments - (nextPatient ? 1 : 0), 0);
+  const currentInConsultation =
+    [...inConsultation.appointments].sort((first, second) => {
+      const firstUpdated = first.updatedAt ? Date.parse(first.updatedAt) : 0;
+      const secondUpdated = second.updatedAt ? Date.parse(second.updatedAt) : 0;
+
+      return secondUpdated - firstUpdated;
+    })[0] ?? null;
+  const nextPatient = arrived.appointments[0] ?? null;
+  const waitingPatients = arrived.appointments.slice(1, 4);
+  const waitingCount = Math.max(
+    arrived.pagination.totalAppointments - (nextPatient ? 1 : 0),
+    0,
+  );
 
   return {
     date: appointmentDate,
-    inConsultation: inConsultation.appointments[0] ?? null,
+    inConsultation: currentInConsultation,
     nextPatient,
     waitingPatients,
     waitingCount,

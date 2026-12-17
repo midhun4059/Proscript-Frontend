@@ -87,11 +87,13 @@ export type AppointmentsQuery = {
 
 export type AppointmentQueue = {
   date: string;
+  /** Current patient in the doctor's cabin (most recently updated In Consultation record). */
   inConsultation: Appointment | null;
+  /** Single earliest arrived patient next in line for consultation. */
   nextPatient: Appointment | null;
-  /** Arrived patients waiting behind the next patient (max 3 returned for display). */
+  /** Remaining arrived patients waiting behind the next patient (max 3 for display). */
   waitingPatients: Appointment[];
-  /** Total patients currently in the waiting lounge (arrived, excluding up next). */
+  /** Total remaining arrived patients waiting behind the next patient. */
   waitingCount: number;
 };
 

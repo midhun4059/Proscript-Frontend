@@ -235,15 +235,6 @@ export function AppointmentForm({
         })}
         noValidate
       >
-        {error ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700"
-          >
-            {error}
-          </div>
-        ) : null}
-
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-[#F4F7FD] p-4 sm:p-5">
             <div className="flex items-start gap-3">
@@ -522,6 +513,15 @@ export function AppointmentForm({
             ) : null}
           </div>
         </div>
+
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700"
+          >
+            {error}
+          </div>
+        ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
           <button
