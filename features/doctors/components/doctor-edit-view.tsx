@@ -137,8 +137,8 @@ export function DoctorEditView({ doctorId }: DoctorEditViewProps) {
 
       <PageHeader
         eyebrow="Doctor management"
-        title={doctor ? `Edit ${getDoctorUserName(doctor)}` : "Edit doctor"}
-        description="Update doctor details. Activation is managed here."
+        title={doctor ? `Edit ${getDoctorUserName(doctor)}` : "Edit practitioner"}
+        description="Update practitioner details, consultation fees, and weekly OPD availability."
       />
 
       {loading ? (
@@ -164,49 +164,44 @@ export function DoctorEditView({ doctorId }: DoctorEditViewProps) {
           </button>
         </div>
       ) : (
-        <div className="space-y-5">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <DoctorForm
-              mode="edit"
-              defaultValues={toDoctorFormValues(doctor)}
-              selectedUser={user}
-              submitting={submitting}
-              error={submitError}
-              submitLabel="Save changes"
-              onSubmit={handleSubmit}
-              onCancel={handleCancel}
-            />
-          </section>
-
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-slate-950">Current record</h2>
-            <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-xs text-slate-400">Registration number</dt>
-                <dd className="font-mono text-xs font-semibold text-slate-700">{doctor.registrationNumber}</dd>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <DoctorForm
+            mode="edit"
+            defaultValues={toDoctorFormValues(doctor)}
+            selectedUser={user}
+            submitting={submitting}
+            error={submitError}
+            submitLabel="Save practitioner details"
+            statusControl={
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2">
+                <div className="flex items-center gap-2">
+                  <StatusBadge active={doctor.isActive} />
+                  <span className="text-xs text-slate-500">
+                    {doctor.isActive
+                      ? "Accepting appointments"
+                      : "Not accepting appointments"}
+                  </span>
+                </div>
+                {canManageStatus ? (
+                  <button
+                    type="button"
+                    onClick={() => setStatusOpen(true)}
+                    className={
+                      doctor.isActive
+                        ? "inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
+                        : "inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"
+                    }
+                  >
+                    <Power className="size-3.5" />
+                    {doctor.isActive ? "Deactivate" : "Activate"}
+                  </button>
+                ) : null}
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-xs text-slate-400">Status</dt>
-                <dd><StatusBadge active={doctor.isActive} /></dd>
-              </div>
-            </dl>
-
-            {canManageStatus ? (
-              <button
-                type="button"
-                onClick={() => setStatusOpen(true)}
-                className={
-                  doctor.isActive
-                    ? "mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-600 shadow-sm transition hover:border-rose-300 hover:bg-rose-50 sm:w-auto"
-                    : "mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 sm:w-auto"
-                }
-              >
-                <Power className="size-4" />
-                {doctor.isActive ? "Deactivate doctor" : "Activate doctor"}
-              </button>
-            ) : null}
-          </section>
-        </div>
+            }
+            onSubmit={handleSubmit}
+            onCancel={handleCancel}
+          />
+        </section>
       )}
 
       <ConfirmDialog

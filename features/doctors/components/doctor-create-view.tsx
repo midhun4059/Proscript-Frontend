@@ -76,8 +76,8 @@ export function DoctorCreateView() {
 
       <PageHeader
         eyebrow="Doctor management"
-        title="Add doctor"
-        description="Select a user and fill in the doctor profile details."
+        title="Add practitioner"
+        description="Link a user account and configure consultation fees and weekly OPD availability."
       />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -85,7 +85,7 @@ export function DoctorCreateView() {
           mode="create"
           submitting={submitting}
           error={submitError}
-          submitLabel="Create doctor"
+          submitLabel="Save practitioner details"
           onSubmit={handleSubmit}
           onCancel={handleCancel}
         />

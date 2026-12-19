@@ -1,15 +1,30 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
-import { LoaderCircle, Search, Stethoscope, UserRound, X } from "lucide-react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import {
+  CalendarClock,
+  IndianRupee,
+  LoaderCircle,
+  Search,
+  ShieldCheck,
+  Stethoscope,
+  Upload,
+  UserRound,
+  X,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils/cn";
 import { getApiErrorMessage } from "@/lib/api/errors";
 
 import { searchUsers } from "../doctors.api";
-import type { UserOption } from "../doctors.types";
+import {
+  WEEK_DAY_LABELS,
+  WEEK_DAY_SHORT_LABELS,
+  WEEK_DAYS,
+} from "../doctors.constants";
+import type { UserOption, WeekDay } from "../doctors.types";
 import { doctorFormSchema, type DoctorFormValues } from "../doctors.validation";
 
 type DoctorFormProps = {
@@ -19,12 +34,22 @@ type DoctorFormProps = {
   submitting: boolean;
   error: string | null;
   submitLabel: string;
+  statusControl?: ReactNode;
   onSubmit: (values: DoctorFormValues) => Promise<void>;
   onCancel: () => void;
 };
 
 const inputClassName =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400";
+
+const readOnlyInputClassName =
+  "h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-600 shadow-sm outline-none";
+
+const labelClassName =
+  "mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-700";
+
+const timeInputClassName =
+  "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 sm:w-[9.5rem]";
 
 function getUserRoleName(user: UserOption): string {
   const role = user.roleId;
@@ -171,13 +196,13 @@ function UserPickerModal({
                     }
                   }}
                   placeholder="Type full name or email"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void runSearch(query)}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
                 aria-label="Search"
                 title="Search"
               >
@@ -197,7 +222,7 @@ function UserPickerModal({
           <div className="max-h-[22rem] overflow-y-auto rounded-xl border border-slate-200">
             {loading ? (
               <div className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-slate-500">
-                <LoaderCircle className="size-4 animate-spin text-teal-600" />
+                <LoaderCircle className="size-4 animate-spin text-blue-600" />
                 Searching users...
               </div>
             ) : !canSearch ? (
@@ -234,7 +259,7 @@ function UserPickerModal({
                           {user.isActive === false ? " · Inactive" : ""}
                         </span>
                       </span>
-                      <span className="mt-1 shrink-0 text-xs font-semibold text-teal-700">Select</span>
+                      <span className="mt-1 shrink-0 text-xs font-semibold text-blue-700">Select</span>
                     </button>
                   </li>
                 ))}
@@ -254,18 +279,23 @@ export function DoctorForm({
   submitting,
   error,
   submitLabel,
+  statusControl,
   onSubmit,
   onCancel,
 }: DoctorFormProps) {
   const schema = useMemo(() => doctorFormSchema, []);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickedUser, setPickedUser] = useState<UserOption | null>(selectedUser ?? null);
+  const retainedTimesRef = useRef<
+    Partial<Record<WeekDay, { startTime: string; endTime: string }>>
+  >({});
 
   const {
     register,
     control,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<DoctorFormValues>({
     resolver: zodResolver(schema),
@@ -276,15 +306,76 @@ export function DoctorForm({
       specialization: defaultValues?.specialization ?? "",
       phoneNumber: defaultValues?.phoneNumber ?? "",
       signatureUrl: defaultValues?.signatureUrl ?? "",
+      normalFee: defaultValues?.normalFee ?? "",
+      isSpecialFeeEnabled: defaultValues?.isSpecialFeeEnabled ?? false,
+      specialFee: defaultValues?.specialFee ?? "",
+      weeklyAvailability: defaultValues?.weeklyAvailability ?? [],
     },
   });
 
-  const userId = useWatch({ control, name: "userId" });
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "weeklyAvailability",
+  });
+
+  const isSpecialFeeEnabled = useWatch({
+    control,
+    name: "isSpecialFeeEnabled",
+  });
+
+  const orderedAvailability = useMemo(
+    () =>
+      fields
+        .map((field, index) => ({ field, index }))
+        .sort(
+          (first, second) =>
+            WEEK_DAYS.indexOf(first.field.day) -
+            WEEK_DAYS.indexOf(second.field.day),
+        ),
+    [fields],
+  );
 
   function handleSelectUser(user: UserOption) {
     setPickedUser(user);
     setValue("userId", user._id, { shouldDirty: true, shouldValidate: true });
     setPickerOpen(false);
+  }
+
+  function handleToggleSpecialFee(checked: boolean) {
+    setValue("isSpecialFeeEnabled", checked, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
+    if (!checked) {
+      setValue("specialFee", "", {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+  }
+
+  function handleToggleDay(day: WeekDay) {
+    const index = fields.findIndex((field) => field.day === day);
+
+    if (index >= 0) {
+      const current = getValues("weeklyAvailability")[index];
+      if (current) {
+        retainedTimesRef.current[day] = {
+          startTime: current.startTime,
+          endTime: current.endTime,
+        };
+      }
+      remove(index);
+      return;
+    }
+
+    const retained = retainedTimesRef.current[day];
+    append({
+      day,
+      startTime: retained?.startTime ?? "09:00",
+      endTime: retained?.endTime ?? "13:00",
+    });
   }
 
   return (
@@ -302,36 +393,60 @@ export function DoctorForm({
           </div>
         ) : null}
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 rounded-lg bg-white p-2 text-teal-700 ring-1 ring-slate-200">
+        <div>
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-4">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
               <Stethoscope className="size-4" />
             </span>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-semibold text-slate-950">Linked user</h3>
-              <p className="mt-1 text-sm leading-6 text-slate-500">
-                {mode === "create"
-                  ? "Select the user account to link as a doctor."
-                  : "The linked user account for this doctor profile."}
-              </p>
+            <h2 className="text-sm font-semibold text-slate-950">
+              Practitioner configuration
+            </h2>
+          </div>
 
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium text-slate-700">User (required)</label>
+          <div className="mt-5 grid gap-x-8 gap-y-5 lg:grid-cols-2">
+            {/* Left column */}
+            <div className="space-y-5">
+              <div>
+                <label htmlFor="doctorFullName" className={labelClassName}>
+                  Doctor full name
+                </label>
+                <input
+                  id="doctorFullName"
+                  type="text"
+                  readOnly
+                  value={pickedUser?.fullName ?? ""}
+                  placeholder="Auto-filled from the linked user account"
+                  className={readOnlyInputClassName}
+                />
+                <p className="mt-2 text-xs text-slate-400">
+                  Derived from the selected user account. It is not edited manually.
+                </p>
+              </div>
+
+              <div>
+                <label className={labelClassName}>
+                  Link to user account <span className="text-rose-500">*</span>
+                </label>
                 {mode === "create" ? (
                   <button
                     type="button"
                     onClick={() => setPickerOpen(true)}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-sm shadow-sm transition hover:border-slate-300 focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/10"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-sm shadow-sm transition hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
                   >
                     <Search className="size-4 shrink-0 text-slate-400" />
-                    <span className={cn("min-w-0 flex-1 truncate", pickedUser ? "text-slate-900" : "text-slate-400")}>
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate",
+                        pickedUser ? "text-slate-900" : "text-slate-400",
+                      )}
+                    >
                       {pickedUser
                         ? `${pickedUser.fullName} (${getUserRoleName(pickedUser)})`
                         : "Search and select a user by name or email"}
                     </span>
                   </button>
                 ) : (
-                  <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-900">
                     {pickedUser ? (
                       <div>
                         <p className="font-medium">{pickedUser.fullName}</p>
@@ -345,71 +460,380 @@ export function DoctorForm({
                     )}
                   </div>
                 )}
-                {errors.userId ? <p className="mt-2 text-xs font-medium text-rose-600">{errors.userId.message}</p> : null}
+                {errors.userId ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">
+                    {errors.userId.message}
+                  </p>
+                ) : null}
                 {pickedUser && mode === "create" ? (
                   <p className="mt-2 text-xs text-slate-500">
                     Selected: {pickedUser.fullName} · {getUserRoleName(pickedUser)}
                     {pickedUser.email ? ` · ${pickedUser.email}` : ""}
                   </p>
                 ) : null}
-                <input type="hidden" {...register("userId")} value={userId ?? ""} />
+                <input type="hidden" {...register("userId")} />
+              </div>
+
+              <div>
+                <label htmlFor="specialization" className={labelClassName}>
+                  Specialization domain <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="specialization"
+                  type="text"
+                  placeholder="e.g. General Medicine"
+                  className={inputClassName}
+                  {...register("specialization")}
+                />
+                {errors.specialization ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">
+                    {errors.specialization.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div>
+                <label htmlFor="qualification" className={labelClassName}>
+                  Qualifications <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="qualification"
+                  type="text"
+                  placeholder="e.g. MBBS, MD"
+                  className={inputClassName}
+                  {...register("qualification")}
+                />
+                {errors.qualification ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">
+                    {errors.qualification.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div>
+                <label htmlFor="registrationNumber" className={labelClassName}>
+                  Medical registration / license number{" "}
+                  <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="registrationNumber"
+                  type="text"
+                  placeholder="e.g. REG-12345"
+                  className={inputClassName}
+                  {...register("registrationNumber")}
+                />
+                {errors.registrationNumber ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">
+                    {errors.registrationNumber.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div>
+                <label htmlFor="phoneNumber" className={labelClassName}>
+                  Contact mobile number
+                </label>
+                <input
+                  id="phoneNumber"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="Optional"
+                  className={inputClassName}
+                  {...register("phoneNumber")}
+                />
+              </div>
+            </div>
+
+            {/* Right column */}
+            <div className="space-y-5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={isSpecialFeeEnabled}
+                    onChange={(event) =>
+                      handleToggleSpecialFee(event.target.checked)
+                    }
+                    className="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-500"
+                  />
+                  <span>
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                      Enable special consultation fee (add-on)
+                    </span>
+                    <span className="mt-1 block text-xs leading-5 text-slate-500">
+                      Turn this on to configure a separate special consultation fee.
+                    </span>
+                  </span>
+                </label>
+              </div>
+
+              <div>
+                <label htmlFor="normalFee" className={labelClassName}>
+                  Normal fee (INR) <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <IndianRupee
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    id="normalFee"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    className={cn(inputClassName, "pl-10")}
+                    {...register("normalFee")}
+                  />
+                </div>
+                {errors.normalFee ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">
+                    {errors.normalFee.message}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs text-slate-400">
+                    Standard consultation charge in INR.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="specialFee" className={labelClassName}>
+                  Special fee (INR)
+                </label>
+                <div className="relative">
+                  <IndianRupee
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    id="specialFee"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    placeholder={
+                      isSpecialFeeEnabled
+                        ? "0.00"
+                        : "Enable special consultation fee first"
+                    }
+                    disabled={!isSpecialFeeEnabled}
+                    className={cn(inputClassName, "pl-10")}
+                    {...register("specialFee")}
+                  />
+                </div>
+                {errors.specialFee ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">
+                    {errors.specialFee.message}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs text-slate-400">
+                    {isSpecialFeeEnabled
+                      ? "Applied when a special consultation is selected."
+                      : "Inactive until the special fee option is enabled."}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <span className={labelClassName}>Practitioner status</span>
+                {statusControl ?? (
+                  <div className="flex h-11 items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5">
+                    <span className="text-sm font-medium text-slate-700">
+                      Active
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/10 ring-inset">
+                      Active
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-blue-600 shadow-sm ring-1 ring-slate-200">
+                    <Upload className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <label
+                      htmlFor="signatureUrl"
+                      className="block text-sm font-medium text-slate-900"
+                    >
+                      Physician signature image
+                    </label>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Paste a hosted image URL for now. Direct image upload will be added later.
+                    </p>
+                  </div>
+                </div>
+                <input
+                  id="signatureUrl"
+                  type="url"
+                  placeholder="https://example.com/signature.png"
+                  className={cn(inputClassName, "mt-3")}
+                  {...register("signatureUrl")}
+                />
+                {errors.signatureUrl ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">
+                    {errors.signatureUrl.message}
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="registrationNumber" className="mb-2 block text-sm font-medium text-slate-700">Registration number</label>
-            <input id="registrationNumber" type="text" placeholder="e.g. REG-12345" className={inputClassName} {...register("registrationNumber")} />
-            {errors.registrationNumber ? <p className="mt-2 text-xs font-medium text-rose-600">{errors.registrationNumber.message}</p> : null}
+        {/* Weekly OPD scheduler */}
+        <div className="border-t border-slate-200 pt-6">
+          <div className="flex items-start gap-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+              <CalendarClock className="size-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-950">
+                Weekly OPD days scheduler
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-slate-500">
+                Select the days this practitioner holds OPD and set the hours for each selected day.
+              </p>
+            </div>
           </div>
 
-          <div>
-            <label htmlFor="specialization" className="mb-2 block text-sm font-medium text-slate-700">Specialization</label>
-            <input id="specialization" type="text" placeholder="e.g. General Medicine" className={inputClassName} {...register("specialization")} />
-            {errors.specialization ? <p className="mt-2 text-xs font-medium text-rose-600">{errors.specialization.message}</p> : null}
+          <div className="mt-5 flex flex-wrap gap-2">
+            {WEEK_DAYS.map((day) => {
+              const active = fields.some((field) => field.day === day);
+
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => handleToggleDay(day)}
+                  aria-pressed={active}
+                  className={cn(
+                    "inline-flex h-10 min-w-14 items-center justify-center rounded-xl border px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/15",
+                    active
+                      ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700",
+                  )}
+                >
+                  {WEEK_DAY_SHORT_LABELS[day]}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="sm:col-span-2">
-            <label htmlFor="qualification" className="mb-2 block text-sm font-medium text-slate-700">Qualification</label>
-            <input id="qualification" type="text" placeholder="e.g. MBBS, MD" className={inputClassName} {...register("qualification")} />
-            {errors.qualification ? <p className="mt-2 text-xs font-medium text-rose-600">{errors.qualification.message}</p> : null}
-          </div>
+          {orderedAvailability.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-6 text-center text-sm text-slate-500">
+              Select one or more OPD days above to configure start and end times.
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {orderedAvailability.map(({ field, index }) => (
+                <div
+                  key={field.id}
+                  className="rounded-xl border border-slate-300 bg-white p-3 shadow-sm sm:p-4"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                        <CalendarClock className="size-4" />
+                      </span>
+                      {WEEK_DAY_LABELS[field.day]}
+                    </div>
 
-          <div>
-            <label htmlFor="phoneNumber" className="mb-2 block text-sm font-medium text-slate-700">Phone number</label>
-            <input id="phoneNumber" type="text" placeholder="Optional" className={inputClassName} {...register("phoneNumber")} />
-          </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        htmlFor={`weeklyAvailability.${index}.startTime`}
+                        className="sr-only"
+                      >
+                        {WEEK_DAY_LABELS[field.day]} start time
+                      </label>
+                      <input
+                        id={`weeklyAvailability.${index}.startTime`}
+                        type="time"
+                        step={60}
+                        aria-label={`${WEEK_DAY_LABELS[field.day]} start time`}
+                        className={timeInputClassName}
+                        {...register(
+                          `weeklyAvailability.${index}.startTime`,
+                        )}
+                      />
+                      <span className="text-xs font-medium text-slate-500">
+                        to
+                      </span>
+                      <label
+                        htmlFor={`weeklyAvailability.${index}.endTime`}
+                        className="sr-only"
+                      >
+                        {WEEK_DAY_LABELS[field.day]} end time
+                      </label>
+                      <input
+                        id={`weeklyAvailability.${index}.endTime`}
+                        type="time"
+                        step={60}
+                        aria-label={`${WEEK_DAY_LABELS[field.day]} end time`}
+                        className={timeInputClassName}
+                        {...register(`weeklyAvailability.${index}.endTime`)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleToggleDay(field.day)}
+                        aria-label={`Remove ${WEEK_DAY_LABELS[field.day]}`}
+                        className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  </div>
 
-          <div>
-            <label htmlFor="signatureUrl" className="mb-2 block text-sm font-medium text-slate-700">Signature URL</label>
-            <input id="signatureUrl" type="url" placeholder="https://..." className={inputClassName} {...register("signatureUrl")} />
-            {errors.signatureUrl ? <p className="mt-2 text-xs font-medium text-rose-600">{errors.signatureUrl.message}</p> : null}
-          </div>
+                  {errors.weeklyAvailability?.[index]?.startTime ? (
+                    <p className="mt-2 text-xs font-medium text-rose-600">
+                      {errors.weeklyAvailability[index]?.startTime?.message}
+                    </p>
+                  ) : null}
+                  {errors.weeklyAvailability?.[index]?.endTime ? (
+                    <p className="mt-2 text-xs font-medium text-rose-600">
+                      {errors.weeklyAvailability[index]?.endTime?.message}
+                    </p>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {/* Footer actions */}
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {submitting ? <LoaderCircle className="size-4 animate-spin" /> : null}
+            {submitting ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <ShieldCheck className="size-4" />
+            )}
             {submitting ? "Saving..." : submitLabel}
           </button>
         </div>
       </form>
 
-      {pickerOpen ? <UserPickerModal onClose={() => setPickerOpen(false)} onSelect={handleSelectUser} /> : null}
+      {pickerOpen ? (
+        <UserPickerModal
+          onClose={() => setPickerOpen(false)}
+          onSelect={handleSelectUser}
+        />
+      ) : null}
     </>
   );
 }

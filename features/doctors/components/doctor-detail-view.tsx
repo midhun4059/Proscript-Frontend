@@ -13,6 +13,7 @@ import {
   Phone,
   Stethoscope,
   UserRound,
+  Wallet,
 } from "lucide-react";
 
 import { AccessDeniedCard } from "@/components/ui/access-denied-card";
@@ -23,12 +24,16 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, getInitials } from "@/lib/utils/format";
 
 import { getDoctorById } from "../doctors.api";
+import { WEEK_DAY_LABELS } from "../doctors.constants";
 import type { Doctor } from "../doctors.types";
 import {
   getDoctorPublicId,
   getDoctorUserEmail,
   getDoctorUserName,
   getDoctorUserRoleName,
+  formatInr,
+  formatTimeLabel,
+  sortWeeklyAvailability,
 } from "../doctors.utils";
 
 type DoctorDetailViewProps = {
@@ -129,6 +134,8 @@ export function DoctorDetailView({ doctorId }: DoctorDetailViewProps) {
 
   const publicId = getDoctorPublicId(doctor);
   const name = getDoctorUserName(doctor);
+  const fee = doctor.consultationFee ?? null;
+  const availability = sortWeeklyAvailability(doctor.weeklyAvailability ?? []);
 
   return (
     <div className="space-y-6">
@@ -214,6 +221,24 @@ export function DoctorDetailView({ doctorId }: DoctorDetailViewProps) {
                 <dd className="truncate font-medium text-slate-800">{doctor.phoneNumber || "-"}</dd>
               </div>
             </div>
+            <div className="flex items-start gap-3">
+              <Wallet className="mt-0.5 size-4 shrink-0 text-slate-400" />
+              <div className="min-w-0">
+                <dt className="text-xs text-slate-400">Normal consultation fee</dt>
+                <dd className="font-medium text-slate-800">{formatInr(fee?.normalFee ?? 0)}</dd>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Wallet className="mt-0.5 size-4 shrink-0 text-slate-400" />
+              <div className="min-w-0">
+                <dt className="text-xs text-slate-400">Special consultation fee</dt>
+                <dd className="font-medium text-slate-800">
+                  {fee?.isSpecialFeeEnabled
+                    ? formatInr(fee.specialFee ?? 0)
+                    : "Not enabled"}
+                </dd>
+              </div>
+            </div>
           </dl>
         </section>
 
@@ -253,6 +278,30 @@ export function DoctorDetailView({ doctorId }: DoctorDetailViewProps) {
           </dl>
         </section>
       </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <CalendarDays className="size-4 text-slate-400" />
+          <h2 className="text-sm font-semibold text-slate-950">Weekly OPD availability</h2>
+        </div>
+        {availability.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">No OPD days configured.</p>
+        ) : (
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {availability.map((entry) => (
+              <li
+                key={entry.day}
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm"
+              >
+                <span className="font-medium text-slate-800">{WEEK_DAY_LABELS[entry.day] ?? entry.day}</span>
+                <span className="text-xs font-medium text-slate-500">
+                  {formatTimeLabel(entry.startTime)} – {formatTimeLabel(entry.endTime)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

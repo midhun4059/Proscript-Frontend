@@ -6,6 +6,23 @@ export type DoctorUser = {
   roleId?: { _id: string; roleName?: string } | string | null;
 };
 
+import type { WeekDay } from "./doctors.constants";
+
+export type { WeekDay };
+
+export type ConsultationFee = {
+  normalFee: number;
+  isSpecialFeeEnabled: boolean;
+  specialFee: number | null;
+};
+
+export type WeeklyAvailability = {
+  day: WeekDay;
+  isAvailable: boolean;
+  startTime: string;
+  endTime: string;
+};
+
 export type Doctor = {
   _id: string;
   publicId?: string;
@@ -14,7 +31,10 @@ export type Doctor = {
   qualification: string;
   specialization: string;
   phoneNumber?: string | null;
+  roomNumber?: string | null;
   signatureUrl?: string | null;
+  consultationFee?: ConsultationFee | null;
+  weeklyAvailability?: WeeklyAvailability[] | null;
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -54,6 +74,8 @@ export type DoctorPayload = {
   specialization: string;
   phoneNumber: string | null;
   signatureUrl: string | null;
+  consultationFee: ConsultationFee;
+  weeklyAvailability: WeeklyAvailability[];
 };
 
 export type DoctorUpdatePayload = {
@@ -62,6 +84,8 @@ export type DoctorUpdatePayload = {
   specialization?: string;
   phoneNumber?: string | null;
   signatureUrl?: string | null;
+  consultationFee?: ConsultationFee;
+  weeklyAvailability?: WeeklyAvailability[];
 };
 
 export type UserOption = {
