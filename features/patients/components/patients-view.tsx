@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils/cn";
 
 import { deletePatient, getPatients, updatePatientStatus } from "../patients.api";
 import type { Patient, PatientSummary } from "../patients.types";
-import { formatDiagnosis, getPatientAge } from "../patients.utils";
+import { formatDiagnosis, getPatientAge, getPatientPublicId } from "../patients.utils";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -120,7 +120,10 @@ export function PatientsView() {
     if (!statusTarget) return;
     setStatusSaving(true);
     try {
-      await updatePatientStatus(statusTarget._id, !statusTarget.isActive);
+      await updatePatientStatus(
+        getPatientPublicId(statusTarget),
+        !statusTarget.isActive,
+      );
       setStatusTarget(null);
       await loadPatients();
     } catch {
@@ -134,7 +137,7 @@ export function PatientsView() {
     if (!deleteTarget) return;
     setDeleteSaving(true);
     try {
-      await deletePatient(deleteTarget._id);
+      await deletePatient(getPatientPublicId(deleteTarget));
       setDeleteTarget(null);
       // If last item on page deleted, step back a page when possible.
       if (patients.length === 1 && page > 1) {
@@ -342,7 +345,7 @@ export function PatientsView() {
                             <div className="flex items-center justify-end gap-1">
                               {canViewDetail ? (
                                 <Link
-                                  href={`/patients/${patient._id}` as Route}
+                                  href={`/patients/${getPatientPublicId(patient)}` as Route}
                                   className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                                   aria-label={`View ${patient.fullName}`}
                                   title="View patient"
@@ -352,7 +355,7 @@ export function PatientsView() {
                               ) : null}
                               {canEdit ? (
                                 <Link
-                                  href={`/patients/${patient._id}/edit` as Route}
+                                  href={`/patients/${getPatientPublicId(patient)}/edit` as Route}
                                   className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                                   aria-label={`Edit ${patient.fullName}`}
                                   title="Edit patient"

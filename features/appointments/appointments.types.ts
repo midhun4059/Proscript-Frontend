@@ -13,6 +13,7 @@ export type AppointmentSeverity = "mild" | "moderate" | "severe" | "";
 
 export type AppointmentPatient = {
   _id: string;
+  publicId?: string;
   patientCode?: string;
   fullName?: string;
   age?: number | null;
@@ -44,6 +45,7 @@ export type AppointmentUserRef = {
 
 export type Appointment = {
   _id: string;
+  publicId?: string;
   patientId: AppointmentPatient | null;
   doctorId: AppointmentDoctor | null;
   appointmentDateTime: string;

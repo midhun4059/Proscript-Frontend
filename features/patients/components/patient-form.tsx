@@ -10,6 +10,7 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 
 import { getPatients } from "../patients.api";
 import type { Patient } from "../patients.types";
+import { getPatientPublicId } from "../patients.utils";
 import {
   RELATIONSHIP_OPTIONS,
   patientFormSchema,
@@ -150,7 +151,8 @@ function LinkedPatientPicker({
       }
 
       const filtered = response.patients.filter(
-        (patient) => patient._id !== currentPatientId && !patient.isDeleted,
+        (patient) =>
+          getPatientPublicId(patient) !== currentPatientId && !patient.isDeleted,
       );
       setResults(filtered);
     } catch (reason) {
@@ -391,7 +393,7 @@ export function PatientForm({
   const contacts = useWatch({ control, name: "contacts" }) ?? [];
 
   function handleSelectLinkedPatient(index: number, patient: Patient) {
-    setValue(`contacts.${index}.relatedPatientId`, patient._id, {
+    setValue(`contacts.${index}.relatedPatientId`, getPatientPublicId(patient), {
       shouldDirty: true,
       shouldValidate: true,
     });

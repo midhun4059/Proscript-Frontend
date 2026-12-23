@@ -48,6 +48,7 @@ import {
   getAppointmentDoctorName,
   getAppointmentPatientName,
   getAppointmentPatientPhone,
+  getAppointmentPublicId,
   getIstDateInputValue,
   getSeverityClasses,
   getSeverityLabel,
@@ -369,7 +370,10 @@ function QueueCard({
     );
 
     try {
-      const updated = await updateAppointmentStatus(appointment._id, status);
+      const updated = await updateAppointmentStatus(
+        getAppointmentPublicId(appointment),
+        status,
+      );
 
       setAppointments((current) =>
         current.map((item) =>
@@ -399,7 +403,7 @@ function QueueCard({
     setDeleteError(null);
 
     try {
-      await deleteAppointment(deleteTarget._id);
+      await deleteAppointment(getAppointmentPublicId(deleteTarget));
       setDeleteTarget(null);
       void refreshPermissions(dispatch);
       await loadAppointments();
@@ -813,7 +817,7 @@ function QueueCard({
                       <td className="px-4 py-4 align-middle">
                         <div className="flex items-center gap-2">
                           <Link
-                            href={`/appointments/${appointment._id}` as Route}
+                            href={`/appointments/${getAppointmentPublicId(appointment)}` as Route}
                             className="inline-flex size-9 items-center justify-center rounded-full border border-[#D0D5DD] bg-white text-[#475467] shadow-sm transition hover:border-[#98A2B3] hover:bg-[#F8FAFC] hover:text-[#155EEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/20"
                             aria-label={`View appointment for ${getAppointmentPatientName(appointment)}`}
                             title="View appointment"
@@ -822,7 +826,7 @@ function QueueCard({
                           </Link>
                           {canEdit ? (
                             <Link
-                              href={`/appointments/${appointment._id}/edit` as Route}
+                              href={`/appointments/${getAppointmentPublicId(appointment)}/edit` as Route}
                               className="inline-flex size-9 items-center justify-center rounded-full border border-[#D0D5DD] bg-white text-[#475467] shadow-sm transition hover:border-[#98A2B3] hover:bg-[#F8FAFC] hover:text-[#155EEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/20"
                               aria-label={`Edit appointment for ${getAppointmentPatientName(appointment)}`}
                               title="Edit appointment"
@@ -849,7 +853,7 @@ function QueueCard({
 
                       <td className="px-4 py-4 align-middle">
                         <Link
-                          href={`/appointments/${appointment._id}` as Route}
+                          href={`/appointments/${getAppointmentPublicId(appointment)}` as Route}
                           className={cn(
                             "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-xs font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/25",
                             consultAvailable

@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CalendarDays,
+  ClipboardPlus,
   Clock3,
   LoaderCircle,
   Pencil,
@@ -17,6 +18,7 @@ import {
 import { AccessDeniedCard } from "@/components/ui/access-denied-card";
 import { PageHeader } from "@/components/ui/page-header";
 import { refreshPermissions } from "@/features/auth/auth.actions";
+import { usePrescriptionPermissions } from "@/features/prescriptions/prescriptions.permissions";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils/cn";
 import { useAppDispatch } from "@/store/hooks";
@@ -30,6 +32,7 @@ import {
   getAppointmentDoctorName,
   getAppointmentPatientName,
   getAppointmentPatientPhone,
+  getAppointmentPublicId,
   getSeverityClasses,
   getSeverityLabel,
   getStatusClasses,
@@ -72,6 +75,7 @@ export function AppointmentDetailView({
   const dispatch = useAppDispatch();
   const { canViewTable, canEdit, canManageStatus } =
     useAppointmentPermissions();
+  const { canCreate: canCreatePrescription } = usePrescriptionPermissions();
 
   const [appointment, setAppointment] = useState<Appointment | null>(null);
   const [loading, setLoading] = useState(true);
@@ -116,7 +120,7 @@ export function AppointmentDetailView({
 
     try {
       const updated = await updateAppointmentStatus(
-        appointment._id,
+        getAppointmentPublicId(appointment),
         status,
       );
       setAppointment(updated);
@@ -188,16 +192,31 @@ export function AppointmentDetailView({
             title={getAppointmentPatientName(appointment)}
             description="Review the appointment details and manage its consultation status."
             actions={
-              canEdit ? (
-                <Link
-                  href={
-                    `/appointments/${appointment._id}/edit` as Route
-                  }
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#155EEF] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#175CD3]"
-                >
-                  <Pencil className="size-4" />
-                  Edit appointment
-                </Link>
+              canEdit || canCreatePrescription ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {canCreatePrescription ? (
+                    <Link
+                      href={
+                        `/prescription/create?appointmentId=${encodeURIComponent(getAppointmentPublicId(appointment))}` as Route
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#155EEF] bg-white px-4 py-2.5 text-sm font-semibold text-[#155EEF] shadow-sm transition hover:bg-[#F4F7FD]"
+                    >
+                      <ClipboardPlus className="size-4" />
+                      Create prescription
+                    </Link>
+                  ) : null}
+                  {canEdit ? (
+                    <Link
+                      href={
+                        `/appointments/${getAppointmentPublicId(appointment)}/edit` as Route
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#155EEF] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#175CD3]"
+                    >
+                      <Pencil className="size-4" />
+                      Edit appointment
+                    </Link>
+                  ) : null}
+                </div>
               ) : null
             }
           />

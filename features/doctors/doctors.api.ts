@@ -17,8 +17,20 @@ export async function getDoctors(
     "/doctors",
     { params: query },
   );
+  const result = response.data?.data;
 
-  return response.data.data;
+  if (
+    !result ||
+    !Array.isArray(result.doctors) ||
+    !result.pagination ||
+    typeof result.pagination.totalDoctors !== "number"
+  ) {
+    throw new Error(
+      "The doctors list could not be loaded because the server returned an empty response. Please refresh the page and try again.",
+    );
+  }
+
+  return result;
 }
 
 export async function getDoctorById(doctorId: string): Promise<Doctor> {

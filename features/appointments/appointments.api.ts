@@ -131,16 +131,26 @@ export async function searchPatients(search: string): Promise<Patient[]> {
   const response = await apiClient.get<ApiEnvelope<PatientsListResponse>>("/patients", {
     params: { search, page: 1, limit: 10 },
   });
+  const result = response.data?.data;
 
-  return response.data.data.patients;
+  if (!result || !Array.isArray(result.patients)) {
+    throw new Error("The patient search returned an empty response. Please try again.");
+  }
+
+  return result.patients;
 }
 
 export async function searchDoctors(search: string): Promise<Doctor[]> {
   const response = await apiClient.get<ApiEnvelope<DoctorsListResponse>>("/doctors", {
     params: { search, page: 1, limit: 10 },
   });
+  const result = response.data?.data;
 
-  return response.data.data.doctors;
+  if (!result || !Array.isArray(result.doctors)) {
+    throw new Error("The doctor search returned an empty response. Please try again.");
+  }
+
+  return result.doctors;
 }
 
 export async function getPatientById(patientId: string): Promise<Patient> {

@@ -20,7 +20,11 @@ import {
   updatePatientStatus,
 } from "../patients.api";
 import type { Patient } from "../patients.types";
-import { toPatientFormValues, toPatientPayload } from "../patients.utils";
+import {
+  getPatientPublicId,
+  toPatientFormValues,
+  toPatientPayload,
+} from "../patients.utils";
 import type { PatientFormValues } from "../patients.validation";
 import { PatientForm } from "./patient-form";
 
@@ -74,7 +78,7 @@ export function PatientEditView({ patientId }: PatientEditViewProps) {
     setSubmitError(null);
 
     try {
-      await updatePatient(patient._id, toPatientPayload(values));
+      await updatePatient(getPatientPublicId(patient), toPatientPayload(values));
       router.push("/patients" as Route);
     } catch (error) {
       setSubmitError(getApiErrorMessage(error));
@@ -96,7 +100,10 @@ export function PatientEditView({ patientId }: PatientEditViewProps) {
     if (!patient) return;
     setStatusSaving(true);
     try {
-      const updated = await updatePatientStatus(patient._id, !patient.isActive);
+      const updated = await updatePatientStatus(
+        getPatientPublicId(patient),
+        !patient.isActive,
+      );
       setPatient((current) => (current ? { ...current, ...updated } : current));
       setStatusOpen(false);
     } catch {
@@ -110,7 +117,7 @@ export function PatientEditView({ patientId }: PatientEditViewProps) {
     if (!patient) return;
     setDeleteSaving(true);
     try {
-      await deletePatient(patient._id);
+      await deletePatient(getPatientPublicId(patient));
       setDeleteOpen(false);
       router.push("/patients" as Route);
     } catch {
@@ -184,7 +191,7 @@ export function PatientEditView({ patientId }: PatientEditViewProps) {
               submitting={submitting}
               error={submitError}
               submitLabel="Save changes"
-              currentPatientId={patient._id}
+              currentPatientId={getPatientPublicId(patient)}
               onSubmit={handleSubmit}
               onCancel={handleCancel}
             />

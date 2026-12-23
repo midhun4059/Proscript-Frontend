@@ -4,6 +4,7 @@ export type PatientContact = {
     | string
     | {
         _id: string;
+        publicId?: string;
         fullName?: string;
         patientCode?: string;
         phoneNumber?: string | null;
@@ -21,6 +22,7 @@ export type PatientLinkedPerson = {
   relationship?: string;
   patient?: {
     _id: string;
+    publicId?: string;
     patientCode?: string;
     fullName?: string;
     dateOfBirth?: string | null;
@@ -33,6 +35,7 @@ export type PatientLinkedPerson = {
 
 export type Patient = {
   _id: string;
+  publicId?: string;
   patientCode: string;
   fullName: string;
   dateOfBirth?: string | null;

@@ -34,7 +34,51 @@ apiClient.interceptors.request.use((config) => {
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
+  _cacheRetry?: boolean;
 };
+
+const EMPTY_RESPONSE_MESSAGE =
+  "The server returned an empty response. Please refresh the page and try again.";
+
+function isGetRequest(config: InternalAxiosRequestConfig): boolean {
+  return (config.method ?? "get").toLowerCase() === "get";
+}
+
+function hasApiEnvelope(data: unknown): boolean {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    "success" in data &&
+    "data" in data
+  );
+}
+
+function isEmptyResponse(data: unknown): boolean {
+  return data === undefined || data === null || data === "";
+}
+
+function hasUsableApiEnvelope(data: unknown): boolean {
+  if (!hasApiEnvelope(data)) {
+    return false;
+  }
+
+  return !isEmptyResponse((data as { data?: unknown }).data);
+}
+
+/**
+ * A browser can reuse a cached 304 response without its body (especially after
+ * switching signed-in accounts in the same Chrome profile). Retry such GETs
+ * once with a cache-busting parameter so the API returns a fresh envelope.
+ */
+function retryWithoutCache(config: RetryableRequestConfig) {
+  config._cacheRetry = true;
+  config.params = {
+    ...(config.params ?? {}),
+    _cacheBust: Date.now(),
+  };
+
+  return apiClient.request(config);
+}
 
 const AUTH_ENDPOINTS_WITHOUT_REFRESH = [
   "/auth/login",
@@ -76,6 +120,16 @@ function shouldToastSuccess(config: InternalAxiosRequestConfig): boolean {
 
 apiClient.interceptors.response.use(
   (response) => {
+    const config = response.config as RetryableRequestConfig;
+
+    if (isGetRequest(config) && !hasUsableApiEnvelope(response.data)) {
+      if (!config._cacheRetry) {
+        return retryWithoutCache(config);
+      }
+
+      return Promise.reject(new Error(EMPTY_RESPONSE_MESSAGE));
+    }
+
     if (shouldToastSuccess(response.config)) {
       const message = getEnvelopeMessage(response.data);
 
@@ -92,6 +146,15 @@ apiClient.interceptors.response.use(
     }
 
     const originalRequest = error.config as RetryableRequestConfig | undefined;
+
+    if (
+      originalRequest &&
+      isGetRequest(originalRequest) &&
+      error.response?.status === 304 &&
+      !originalRequest._cacheRetry
+    ) {
+      return retryWithoutCache(originalRequest);
+    }
 
     if (
       error.response?.status !== 401 ||

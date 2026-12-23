@@ -11,6 +11,13 @@ import {
   type AppointmentFormValues,
 } from "./appointments.validation";
 
+export function getAppointmentPublicId(
+  appointment: Pick<Appointment, "_id" | "publicId">,
+): string {
+  const publicId = appointment.publicId?.trim();
+  return publicId ? publicId : appointment._id;
+}
+
 export function getAppointmentPatientName(appointment: Appointment): string {
   return appointment.patientId?.fullName ?? "Unknown patient";
 }

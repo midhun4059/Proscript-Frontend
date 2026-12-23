@@ -25,7 +25,7 @@ import { formatDate, formatDateTime, getInitials } from "@/lib/utils/format";
 
 import { getPatientById } from "../patients.api";
 import type { Patient } from "../patients.types";
-import { getPatientAge } from "../patients.utils";
+import { getPatientAge, getPatientPublicId } from "../patients.utils";
 
 type PatientDetailViewProps = {
   patientId: string;
@@ -140,7 +140,7 @@ export function PatientDetailView({ patientId }: PatientDetailViewProps) {
         actions={
           canEdit ? (
             <Link
-              href={`/patients/${patient._id}/edit` as Route}
+              href={`/patients/${getPatientPublicId(patient)}/edit` as Route}
               className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
             >
               <Pencil className="size-4" />

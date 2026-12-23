@@ -1,6 +1,13 @@
 import type { Patient, PatientContact, PatientPayload } from "./patients.types";
 import type { PatientContactFormValues, PatientFormValues } from "./patients.validation";
 
+export function getPatientPublicId(
+  patient: Pick<Patient, "_id" | "publicId">,
+): string {
+  const publicId = patient.publicId?.trim();
+  return publicId ? publicId : patient._id;
+}
+
 export function getPatientAge(patient: Patient): string {
   if (typeof patient.calculatedAge === "number") {
     return String(patient.calculatedAge);
@@ -22,7 +29,8 @@ export function formatDiagnosis(diagnosis?: string[]): string {
 function getRelatedPatientId(contact: PatientContact): string {
   const related = contact.relatedPatientId;
   if (!related) return "";
-  return typeof related === "string" ? related : related._id;
+  if (typeof related === "string") return related;
+  return related.publicId?.trim() || related._id;
 }
 
 export function toContactFormValue(contact: PatientContact): PatientContactFormValues {

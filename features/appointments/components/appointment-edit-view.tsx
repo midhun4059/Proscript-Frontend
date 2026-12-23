@@ -17,6 +17,7 @@ import type { Appointment } from "../appointments.types";
 import {
   getAppointmentDoctorName,
   getAppointmentPatientName,
+  getAppointmentPublicId,
   toAppointmentFormValues,
   toUpdateAppointmentPayload,
 } from "../appointments.utils";
@@ -66,7 +67,7 @@ export function AppointmentEditView({
     setSubmitError(null);
     try {
       const updated = await updateAppointment(
-        appointment._id,
+        getAppointmentPublicId(appointment),
         toUpdateAppointmentPayload(values),
       );
       setAppointment(updated);
@@ -76,7 +77,7 @@ export function AppointmentEditView({
         values.appointmentStatus !== appointment.appointmentStatus
       ) {
         const statusUpdated = await updateAppointmentStatus(
-          appointment._id,
+          getAppointmentPublicId(updated),
           values.appointmentStatus,
         );
         setAppointment(statusUpdated);

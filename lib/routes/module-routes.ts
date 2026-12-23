@@ -13,7 +13,8 @@ const MODULE_ROUTE_OVERRIDES: Record<string, string> = {
   appointment_management: "/appointments",
   stock_management: "/stock",
   medicine_management: "/medicine",
-  package_management: "/package"
+  package_management: "/package",
+  prescription_management: "/prescription",
 };
 
 export function getModuleHref(
