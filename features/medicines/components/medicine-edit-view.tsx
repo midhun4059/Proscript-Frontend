@@ -18,9 +18,12 @@ import type {
   MedicineStockItemRef,
 } from "../medicines.types";
 import {
+  getMedicineConsumableRef,
+  getMedicineConsumableStockItemId,
   getMedicineStockItem,
   getMedicineStockItemId,
   toMedicineFormValues,
+  toMedicineStockItemRef,
   toUpdateMedicinePayload,
 } from "../medicines.utils";
 import type { MedicineFormValues } from "../medicines.validation";
@@ -33,6 +36,9 @@ export function MedicineEditView({ medicineId }: { medicineId: string }) {
   const [medicine, setMedicine] = useState<Medicine | null>(null);
   const [stockItemRef, setStockItemRef] =
     useState<MedicineStockItemRef | null>(null);
+  const [consumableStockItemRefs, setConsumableStockItemRefs] = useState<
+    MedicineStockItemRef[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -48,24 +54,48 @@ export function MedicineEditView({ medicineId }: { medicineId: string }) {
       if (!resolvedStockItem && stockItemId) {
         try {
           const stockItem = await getStockItemById(stockItemId);
-          resolvedStockItem = {
-            _id: stockItem._id,
-            itemCode: stockItem.itemCode,
-            itemName: stockItem.itemName,
-            itemCategory: stockItem.itemCategory,
-            baseUnit: stockItem.baseUnit,
-          };
+          resolvedStockItem = toMedicineStockItemRef(stockItem);
         } catch {
           resolvedStockItem = null;
         }
       }
 
+      const resolvedConsumables = await Promise.all(
+        (result.consumables ?? []).map(async (consumable) => {
+          const populated = getMedicineConsumableRef(consumable);
+
+          if (populated) {
+            return populated;
+          }
+
+          const consumableStockItemId =
+            getMedicineConsumableStockItemId(consumable);
+
+          if (!consumableStockItemId) {
+            return null;
+          }
+
+          try {
+            const stockItem = await getStockItemById(consumableStockItemId);
+            return toMedicineStockItemRef(stockItem);
+          } catch {
+            return null;
+          }
+        }),
+      );
+
       setMedicine(result);
       setStockItemRef(resolvedStockItem);
+      setConsumableStockItemRefs(
+        resolvedConsumables.filter(
+          (item): item is MedicineStockItemRef => item !== null,
+        ),
+      );
       setLoadError(null);
     } catch (error) {
       setMedicine(null);
       setStockItemRef(null);
+      setConsumableStockItemRefs([]);
       setLoadError(getApiErrorMessage(error));
     } finally {
       setLoading(false);
@@ -165,6 +195,7 @@ export function MedicineEditView({ medicineId }: { medicineId: string }) {
             mode="edit"
             defaultValues={toMedicineFormValues(medicine)}
             selectedStockItem={stockItemRef}
+            initialConsumableItems={consumableStockItemRefs}
             submitting={submitting}
             error={submitError}
             submitLabel="Save changes"

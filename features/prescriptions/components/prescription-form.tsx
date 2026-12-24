@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -40,7 +40,9 @@ type PrescriptionFormProps = {
   prescriptionDate: string;
   initialValues?: PrescriptionFormValues;
   submitting: boolean;
+  disabled?: boolean;
   submitError?: string | null;
+  onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (values: PrescriptionFormValues) => Promise<void> | void;
   onCancel: () => void;
 };
@@ -52,7 +54,9 @@ export function PrescriptionForm({
   prescriptionDate,
   initialValues,
   submitting,
+  disabled = false,
   submitError,
+  onDirtyChange,
   onSubmit,
   onCancel,
 }: PrescriptionFormProps) {
@@ -76,6 +80,24 @@ export function PrescriptionForm({
 
   const sectionPickerRef = useRef<HTMLDivElement>(null);
   const submitLockRef = useRef(false);
+
+  const baselineValues = useMemo(
+    () => initialValues ?? createEmptyPrescriptionFormValues(),
+    [initialValues],
+  );
+  const valuesDirty = useMemo(
+    () => JSON.stringify(values) !== JSON.stringify(baselineValues),
+    [baselineValues, values],
+  );
+  const draftsDirty = Object.values(drafts).some(
+    (value) => value.trim().length > 0,
+  );
+  const isDirty = valuesDirty || draftsDirty;
+  const isLocked = submitting || disabled;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
     if (!showSectionPicker) return;
@@ -306,7 +328,7 @@ export function PrescriptionForm({
   }
 
   async function handleSubmit() {
-    if (submitting || submitLockRef.current) {
+    if (isLocked || submitLockRef.current) {
       return;
     }
 
@@ -368,7 +390,7 @@ export function PrescriptionForm({
                 title={meta.label}
                 rows={values[key]}
                 errors={rowErrors[key]}
-                disabled={submitting}
+                disabled={isLocked}
                 className={fullWidthClass}
                 onAddRow={() => handleAddRow(key)}
                 onSelectMedicine={(rowKey, medicine) =>
@@ -394,7 +416,7 @@ export function PrescriptionForm({
               items={values[key]}
               draft={drafts[key]}
               richText={meta.kind === "rich"}
-              disabled={submitting}
+              disabled={isLocked}
               placeholder={meta.placeholder}
               className={fullWidthClass}
               onDraftChange={(value) => handleDraftChange(key, value)}
@@ -410,7 +432,7 @@ export function PrescriptionForm({
           <button
             type="button"
             onClick={() => setShowSectionPicker((current) => !current)}
-            disabled={submitting}
+            disabled={isLocked}
             aria-expanded={showSectionPicker}
             aria-haspopup="menu"
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#93B4F5] bg-[#F8FAFF] px-4 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#155EEF] transition hover:border-[#155EEF] hover:bg-[#EEF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/20 disabled:cursor-not-allowed disabled:opacity-60"
@@ -458,6 +480,7 @@ export function PrescriptionForm({
       <PrescriptionActionBar
         mode={mode}
         submitting={submitting}
+        disabled={disabled}
         error={formError}
         onCancel={onCancel}
         onSubmit={() => void handleSubmit()}

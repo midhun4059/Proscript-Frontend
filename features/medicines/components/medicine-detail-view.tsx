@@ -9,10 +9,12 @@ import {
   CalendarDays,
   Clock3,
   LoaderCircle,
+  PackagePlus,
   Pencil,
   Pill,
   Route as RouteIcon,
   Stethoscope,
+  Syringe,
   Tablets,
   Tag,
 } from "lucide-react";
@@ -37,9 +39,18 @@ import type {
   MedicineStockItemRef,
 } from "../medicines.types";
 import {
+  getMedicineConsumableRef,
+  getMedicineConsumableStockItemId,
   getMedicineStockItem,
   getMedicineStockItemId,
+  toMedicineStockItemRef,
 } from "../medicines.utils";
+
+function formatConsumableQuantity(value: number): string {
+  return new Intl.NumberFormat("en-IN", {
+    maximumFractionDigits: 6,
+  }).format(value);
+}
 
 function DetailItem({
   icon,
@@ -72,6 +83,9 @@ export function MedicineDetailView({ medicineId }: { medicineId: string }) {
   const [medicine, setMedicine] = useState<Medicine | null>(null);
   const [stockItemRef, setStockItemRef] =
     useState<MedicineStockItemRef | null>(null);
+  const [consumableStockItems, setConsumableStockItems] = useState<
+    Record<string, MedicineStockItemRef>
+  >({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -86,24 +100,57 @@ export function MedicineDetailView({ medicineId }: { medicineId: string }) {
       if (!resolvedStockItem && stockItemId) {
         try {
           const stockItem = await getStockItemById(stockItemId);
-          resolvedStockItem = {
-            _id: stockItem._id,
-            itemCode: stockItem.itemCode,
-            itemName: stockItem.itemName,
-            itemCategory: stockItem.itemCategory,
-            baseUnit: stockItem.baseUnit,
-          };
+          resolvedStockItem = toMedicineStockItemRef(stockItem);
         } catch {
           resolvedStockItem = null;
         }
       }
 
+      const resolvedConsumableEntries = await Promise.all(
+        (result.consumables ?? []).map(async (consumable) => {
+          const consumableStockItemId =
+            getMedicineConsumableStockItemId(consumable);
+
+          if (!consumableStockItemId) {
+            return null;
+          }
+
+          const populated = getMedicineConsumableRef(consumable);
+
+          if (populated) {
+            return [consumableStockItemId, populated] as const;
+          }
+
+          try {
+            const stockItem = await getStockItemById(consumableStockItemId);
+            return [
+              consumableStockItemId,
+              toMedicineStockItemRef(stockItem),
+            ] as const;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      const nextConsumableStockItems: Record<
+        string,
+        MedicineStockItemRef
+      > = {};
+
+      for (const entry of resolvedConsumableEntries) {
+        if (entry) {
+          nextConsumableStockItems[entry[0]] = entry[1];
+        }
+      }
+
       setMedicine(result);
       setStockItemRef(resolvedStockItem);
+      setConsumableStockItems(nextConsumableStockItems);
       setLoadError(null);
     } catch (error) {
       setMedicine(null);
       setStockItemRef(null);
+      setConsumableStockItems({});
       setLoadError(getApiErrorMessage(error));
     } finally {
       setLoading(false);
@@ -173,6 +220,8 @@ export function MedicineDetailView({ medicineId }: { medicineId: string }) {
     );
   }
 
+  const consumables = medicine.consumables ?? [];
+
   return (
     <div className="space-y-6">
       <Link
@@ -186,7 +235,7 @@ export function MedicineDetailView({ medicineId }: { medicineId: string }) {
       <PageHeader
         eyebrow="Formulary"
         title={medicine.medicineName}
-        description="Medicine profile and its clinic stock link."
+        description="Medicine profile, clinic stock link, and consumables used per administration."
         actions={
           <Link
             href={`/medicine/${medicine._id}/edit` as Route}
@@ -354,6 +403,132 @@ export function MedicineDetailView({ medicineId }: { medicineId: string }) {
                 active medicine stock item.
               </p>
             </div>
+          )}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              "flex size-11 shrink-0 items-center justify-center rounded-2xl ring-1",
+              medicine.isAvailableInClinic
+                ? "bg-teal-50 text-teal-700 ring-teal-200"
+                : "bg-slate-100 text-slate-500 ring-slate-200",
+            )}
+          >
+            <PackagePlus className="size-5" />
+          </span>
+          <div>
+            <h2 className="text-base font-semibold text-slate-950">
+              Consumables per administration
+            </h2>
+            <p className="text-xs text-slate-500">
+              Stock items deducted automatically alongside this medicine when it
+              is used in a finalized prescription.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          {!medicine.isAvailableInClinic ? (
+            <div className="flex items-start gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-3.5">
+              <span className="rounded-lg bg-white p-2 text-slate-400 ring-1 ring-slate-200">
+                <PackagePlus className="size-4" />
+              </span>
+              <div>
+                <p className="text-sm font-medium text-slate-700">
+                  Consumables are not configured
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                  Consumables can be linked after &ldquo;Available in
+                  clinic&rdquo; is turned on while editing this medicine.
+                </p>
+              </div>
+            </div>
+          ) : consumables.length === 0 ? (
+            <div className="flex items-start gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-3.5">
+              <span className="rounded-lg bg-white p-2 text-slate-400 ring-1 ring-slate-200">
+                <PackagePlus className="size-4" />
+              </span>
+              <div>
+                <p className="text-sm font-medium text-slate-700">
+                  No consumables linked
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                  Edit this medicine to add active CONSUMABLE stock items and
+                  the quantity used per administration.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <ul className="space-y-2.5">
+              {consumables.map((consumable, index) => {
+                const consumableStockItemId =
+                  getMedicineConsumableStockItemId(consumable);
+                const stockItem =
+                  consumableStockItems[consumableStockItemId] ??
+                  getMedicineConsumableRef(consumable);
+
+                return (
+                  <li
+                    key={consumableStockItemId || `consumable-${index}`}
+                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className={cn(
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl ring-1",
+                          stockItem
+                            ? getStockCategoryClasses(stockItem.itemCategory)
+                            : "bg-slate-100 text-slate-500 ring-slate-200",
+                        )}
+                      >
+                        <Syringe className="size-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-semibold text-slate-950">
+                            {stockItem?.itemName ?? "Linked consumable"}
+                          </p>
+                          {stockItem ? (
+                            <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 ring-1 ring-slate-200">
+                              {stockItem.itemCode}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {stockItem
+                            ? `${STOCK_BASE_UNIT_LABELS[stockItem.baseUnit]} base unit · Consumable category`
+                            : consumableStockItemId ||
+                              "Stock item reference unavailable"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                      <span className="inline-flex items-center rounded-xl bg-white px-3 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal-200">
+                        {formatConsumableQuantity(
+                          consumable.quantityPerAdministration,
+                        )}{" "}
+                        {stockItem
+                          ? STOCK_BASE_UNIT_LABELS[stockItem.baseUnit]
+                          : "unit"}{" "}
+                        / administration
+                      </span>
+                      {canAccessStock && stockItem ? (
+                        <Link
+                          href={`/stock/${stockItem._id}` as Route}
+                          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:text-slate-950"
+                        >
+                          Open stock item
+                        </Link>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       </section>

@@ -1,14 +1,17 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import {
   CircleCheck,
   LoaderCircle,
+  PackagePlus,
   Pill,
+  Plus,
   Search,
   Stethoscope,
+  Syringe,
   Trash2,
 } from "lucide-react";
 
@@ -20,7 +23,10 @@ import {
 } from "@/features/stock/stock.utils";
 import { cn } from "@/lib/utils/cn";
 
-import { searchMedicineStockItems } from "../medicines.api";
+import {
+  searchConsumableStockItems,
+  searchMedicineStockItems,
+} from "../medicines.api";
 import type { MedicineStockItemRef } from "../medicines.types";
 import {
   MEDICINE_ROUTE_SUGGESTIONS,
@@ -33,6 +39,7 @@ type MedicineFormProps = {
   mode: "create" | "edit";
   defaultValues?: Partial<MedicineFormValues>;
   selectedStockItem?: MedicineStockItemRef | null;
+  initialConsumableItems?: MedicineStockItemRef[];
   submitting: boolean;
   error: string | null;
   submitLabel: string;
@@ -42,6 +49,16 @@ type MedicineFormProps = {
 
 const inputClassName =
   "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
+
+function toStockItemRef(item: StockItem): MedicineStockItemRef {
+  return {
+    _id: item._id,
+    itemCode: item.itemCode,
+    itemName: item.itemName,
+    itemCategory: item.itemCategory,
+    baseUnit: item.baseUnit,
+  };
+}
 
 function MedicineStockItemPickerModal({
   onClose,
@@ -92,10 +109,62 @@ function MedicineStockItemPickerModal({
   );
 }
 
+function MedicineConsumablePickerModal({
+  search,
+  onClose,
+  onSelect,
+}: {
+  search: (query: string) => Promise<StockItem[]>;
+  onClose: () => void;
+  onSelect: (item: StockItem) => void;
+}) {
+  return (
+    <SearchPickerModal<StockItem>
+      title="Add consumable stock item"
+      description="Search active stock items in the CONSUMABLE category by item name or item code. Results appear automatically after 3 characters."
+      ariaLabel="Search consumable stock item"
+      searchLabel="Search consumable"
+      placeholder="Type item name or code, e.g. Cotton or SI-000006"
+      loadingLabel="Searching consumables..."
+      emptyHint="Enter at least 3 characters of the consumable name."
+      noResultsLabel="No active consumable stock items found for"
+      search={search}
+      onClose={onClose}
+      onSelect={onSelect}
+      renderItem={(item) => (
+        <span className="flex min-w-0 flex-1 items-start gap-3">
+          <span
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-full ring-1",
+              getStockCategoryClasses(item.itemCategory),
+            )}
+          >
+            <Syringe className="size-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="truncate text-sm font-semibold text-[#101B35]">
+                {item.itemName}
+              </span>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                {item.itemCode}
+              </span>
+            </span>
+            <span className="mt-1 block text-xs text-slate-500">
+              {STOCK_BASE_UNIT_LABELS[item.baseUnit]} base unit
+            </span>
+          </span>
+        </span>
+      )}
+    />
+  );
+}
+
 export function MedicineForm({
   mode,
   defaultValues,
   selectedStockItem,
+  initialConsumableItems,
   submitting,
   error,
   submitLabel,
@@ -109,6 +178,19 @@ export function MedicineForm({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickedStockItem, setPickedStockItem] =
     useState<MedicineStockItemRef | null>(selectedStockItem ?? null);
+  const [consumablePickerOpen, setConsumablePickerOpen] = useState(false);
+  const [consumableStockItems, setConsumableStockItems] = useState<
+    Record<string, MedicineStockItemRef>
+  >(() =>
+    Object.fromEntries(
+      (initialConsumableItems ?? []).map((item) => [item._id, item]),
+    ),
+  );
+  const [consumablesEnabled, setConsumablesEnabled] = useState(
+    () =>
+      (defaultValues?.isAvailableInClinic ?? false) &&
+      (defaultValues?.consumables?.length ?? 0) > 0,
+  );
 
   const {
     register,
@@ -124,13 +206,38 @@ export function MedicineForm({
       route: defaultValues?.route ?? "",
       isAvailableInClinic: defaultValues?.isAvailableInClinic ?? false,
       stockItemId: defaultValues?.stockItemId ?? "",
+      consumables: defaultValues?.consumables ?? [],
     },
+  });
+
+  const {
+    fields: consumableFields,
+    append: appendConsumable,
+    remove: removeConsumable,
+    replace: replaceConsumables,
+  } = useFieldArray({
+    control,
+    name: "consumables",
   });
 
   const isAvailableInClinic = useWatch({
     control,
     name: "isAvailableInClinic",
   });
+
+  const selectedConsumableIds = useMemo(
+    () => new Set(consumableFields.map((field) => field.stockItemId)),
+    [consumableFields],
+  );
+
+  const searchAvailableConsumables = useCallback(
+    async (search: string) => {
+      const items = await searchConsumableStockItems(search);
+
+      return items.filter((item) => !selectedConsumableIds.has(item._id));
+    },
+    [selectedConsumableIds],
+  );
 
   function handleToggleClinic() {
     const nextValue = !isAvailableInClinic;
@@ -144,16 +251,19 @@ export function MedicineForm({
       nextValue ? pickedStockItem?._id ?? "" : "",
       { shouldDirty: true, shouldValidate: true },
     );
+
+    if (nextValue) {
+      if (consumableFields.length > 0) {
+        setConsumablesEnabled(true);
+      }
+    } else {
+      setConsumablesEnabled(false);
+      replaceConsumables([]);
+    }
   }
 
   function handleSelectStockItem(item: StockItem) {
-    setPickedStockItem({
-      _id: item._id,
-      itemCode: item.itemCode,
-      itemName: item.itemName,
-      itemCategory: item.itemCategory,
-      baseUnit: item.baseUnit,
-    });
+    setPickedStockItem(toStockItemRef(item));
     setValue("stockItemId", item._id, {
       shouldDirty: true,
       shouldValidate: true,
@@ -167,6 +277,30 @@ export function MedicineForm({
       shouldDirty: true,
       shouldValidate: true,
     });
+  }
+
+  function handleToggleConsumables() {
+    const nextValue = !consumablesEnabled;
+
+    setConsumablesEnabled(nextValue);
+
+    if (!nextValue) {
+      replaceConsumables([]);
+    }
+  }
+
+  function handleAddConsumable(item: StockItem) {
+    const ref = toStockItemRef(item);
+
+    setConsumableStockItems((current) => ({
+      ...current,
+      [ref._id]: ref,
+    }));
+    appendConsumable({
+      stockItemId: ref._id,
+      quantityPerAdministration: "1",
+    });
+    setConsumablePickerOpen(false);
   }
 
   return (
@@ -323,94 +457,284 @@ export function MedicineForm({
           </div>
 
           {isAvailableInClinic ? (
-            <div className="mt-5 border-t border-slate-200 pt-5">
-              <div className="mb-2 flex items-center gap-2">
-                <Pill className="size-4 text-slate-400" />
-                <label className="text-sm font-medium text-slate-700">
-                  Linked stock item <span className="text-rose-500">*</span>
-                </label>
+            <>
+              <div className="mt-5 border-t border-slate-200 pt-5">
+                <div className="mb-2 flex items-center gap-2">
+                  <Pill className="size-4 text-slate-400" />
+                  <label className="text-sm font-medium text-slate-700">
+                    Linked stock item <span className="text-rose-500">*</span>
+                  </label>
+                </div>
+
+                {pickedStockItem ? (
+                  <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className={cn(
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl ring-1",
+                          getStockCategoryClasses(
+                            pickedStockItem.itemCategory,
+                          ),
+                        )}
+                      >
+                        <Pill className="size-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-semibold text-slate-950">
+                            {pickedStockItem.itemName}
+                          </p>
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                            {pickedStockItem.itemCode}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {STOCK_BASE_UNIT_LABELS[pickedStockItem.baseUnit]}{" "}
+                          base unit · Medicine category
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPickerOpen(true)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-950"
+                      >
+                        <Search className="size-3.5" />
+                        Change
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveStockItem}
+                        className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
+                      >
+                        <Trash2 className="size-3.5" />
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(true)}
+                    className={cn(
+                      "flex min-h-12 w-full items-center gap-3 rounded-xl border bg-white px-3.5 py-2.5 text-left text-sm shadow-sm transition hover:border-teal-500 focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/10",
+                      errors.stockItemId
+                        ? "border-rose-300"
+                        : "border-slate-200",
+                    )}
+                  >
+                    <Search className="size-4 shrink-0 text-slate-400" />
+                    <span className="min-w-0 flex-1 truncate text-slate-400">
+                      Search and select an active medicine stock item
+                    </span>
+                  </button>
+                )}
+
+                {errors.stockItemId ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">
+                    {errors.stockItemId.message}
+                  </p>
+                ) : (
+                  <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
+                    <CircleCheck className="size-3.5" />
+                    Only active stock items in the MEDICINE category can be
+                    linked. Search starts automatically after 3 characters.
+                  </p>
+                )}
+
+                <input type="hidden" {...register("stockItemId")} />
               </div>
 
-              {pickedStockItem ? (
-                <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span
-                      className={cn(
-                        "flex size-10 shrink-0 items-center justify-center rounded-xl ring-1",
-                        getStockCategoryClasses(
-                          pickedStockItem.itemCategory,
-                        ),
-                      )}
-                    >
-                      <Pill className="size-4" />
+              <div className="mt-5 border-t border-slate-200 pt-5">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <span className="rounded-xl bg-white p-2 text-teal-700 shadow-sm ring-1 ring-slate-200">
+                      <PackagePlus className="size-4" />
                     </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-slate-950">
-                          {pickedStockItem.itemName}
-                        </p>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
-                          {pickedStockItem.itemCode}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {STOCK_BASE_UNIT_LABELS[pickedStockItem.baseUnit]} base
-                        unit · Medicine category
+                    <div>
+                      <p className="text-sm font-semibold text-slate-950">
+                        Consumables used with this medicine
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-slate-500">
+                        Select active CONSUMABLE stock items and set how much is
+                        used for each administration of this medicine.
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPickerOpen(true)}
-                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-950"
-                    >
-                      <Search className="size-3.5" />
-                      Change
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRemoveStockItem}
-                      className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
-                    >
-                      <Trash2 className="size-3.5" />
-                      Remove
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={consumablesEnabled}
+                    aria-label="Use consumables with this medicine"
+                    onClick={handleToggleConsumables}
+                    className={cn(
+                      "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-500/20",
+                      consumablesEnabled ? "bg-teal-600" : "bg-slate-300",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "inline-block size-5 transform rounded-full bg-white shadow transition",
+                        consumablesEnabled ? "translate-x-6" : "translate-x-1",
+                      )}
+                    />
+                  </button>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setPickerOpen(true)}
-                  className={cn(
-                    "flex min-h-12 w-full items-center gap-3 rounded-xl border bg-white px-3.5 py-2.5 text-left text-sm shadow-sm transition hover:border-teal-500 focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/10",
-                    errors.stockItemId
-                      ? "border-rose-300"
-                      : "border-slate-200",
-                  )}
-                >
-                  <Search className="size-4 shrink-0 text-slate-400" />
-                  <span className="min-w-0 flex-1 truncate text-slate-400">
-                    Search and select an active medicine stock item
-                  </span>
-                </button>
-              )}
 
-              {errors.stockItemId ? (
-                <p className="mt-2 text-xs font-medium text-rose-600">
-                  {errors.stockItemId.message}
-                </p>
-              ) : (
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
-                  <CircleCheck className="size-3.5" />
-                  Only active stock items in the MEDICINE category can be
-                  linked. Search starts automatically after 3 characters.
-                </p>
-              )}
+                {consumablesEnabled ? (
+                  <div className="mt-4 space-y-3">
+                    {consumableFields.length > 0 ? (
+                      <ul className="space-y-2.5">
+                        {consumableFields.map((field, index) => {
+                          const stockItem =
+                            consumableStockItems[field.stockItemId] ?? null;
+                          const quantityError =
+                            errors.consumables?.[index]
+                              ?.quantityPerAdministration?.message;
+                          const stockItemError =
+                            errors.consumables?.[index]?.stockItemId
+                              ?.message;
+                          const quantityInputId = `${fieldId}-consumable-qty-${index}`;
 
-              <input type="hidden" {...register("stockItemId")} />
-            </div>
+                          return (
+                            <li
+                              key={field.id}
+                              className="rounded-xl border border-slate-200 bg-white p-3.5"
+                            >
+                              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex min-w-0 items-start gap-3">
+                                  <span
+                                    className={cn(
+                                      "flex size-10 shrink-0 items-center justify-center rounded-xl ring-1",
+                                      stockItem
+                                        ? getStockCategoryClasses(
+                                            stockItem.itemCategory,
+                                          )
+                                        : "bg-slate-100 text-slate-500 ring-slate-200",
+                                    )}
+                                  >
+                                    <Syringe className="size-4" />
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="truncate text-sm font-semibold text-slate-950">
+                                        {stockItem?.itemName ??
+                                          "Unknown consumable"}
+                                      </p>
+                                      {stockItem ? (
+                                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                                          {stockItem.itemCode}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    <p className="mt-1 text-xs text-slate-500">
+                                      {stockItem
+                                        ? `${STOCK_BASE_UNIT_LABELS[stockItem.baseUnit]} base unit · Consumable category`
+                                        : field.stockItemId}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-end gap-2 sm:items-center">
+                                  <div>
+                                    <label
+                                      htmlFor={quantityInputId}
+                                      className="mb-1 block text-[11px] font-medium text-slate-500"
+                                    >
+                                      Qty per administration
+                                    </label>
+                                    <div className="relative">
+                                      <input
+                                        id={quantityInputId}
+                                        type="number"
+                                        min="0.001"
+                                        step="0.001"
+                                        inputMode="decimal"
+                                        aria-invalid={
+                                          quantityError ? "true" : "false"
+                                        }
+                                        className={cn(
+                                          "h-10 w-36 rounded-xl border bg-white pl-3 pr-20 text-sm text-slate-950 shadow-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10",
+                                          quantityError
+                                            ? "border-rose-300"
+                                            : "border-slate-200",
+                                        )}
+                                        {...register(
+                                          `consumables.${index}.quantityPerAdministration`,
+                                        )}
+                                      />
+                                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+                                        {stockItem
+                                          ? STOCK_BASE_UNIT_LABELS[
+                                              stockItem.baseUnit
+                                            ]
+                                          : "unit"}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => removeConsumable(index)}
+                                    aria-label={`Remove ${stockItem?.itemName ?? "consumable"}`}
+                                    className="inline-flex size-10 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
+                                  >
+                                    <Trash2 className="size-4" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <input
+                                type="hidden"
+                                {...register(
+                                  `consumables.${index}.stockItemId`,
+                                )}
+                              />
+
+                              {quantityError || stockItemError ? (
+                                <p className="mt-2 text-xs font-medium text-rose-600">
+                                  {quantityError ?? stockItemError}
+                                </p>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-4 py-4 text-center text-xs leading-5 text-slate-500">
+                        No consumables added yet. Add a consumable to deduct it
+                        automatically whenever this medicine is used in a
+                        finalized prescription.
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setConsumablePickerOpen(true)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-teal-400 hover:text-teal-800"
+                    >
+                      <Plus className="size-4" />
+                      Add consumable
+                    </button>
+
+                    <p className="flex items-start gap-1.5 text-xs leading-5 text-slate-400">
+                      <CircleCheck className="mt-0.5 size-3.5 shrink-0" />
+                      Only active stock items in the CONSUMABLE category can be
+                      added. Stock is reduced per administration when a
+                      finalized prescription is saved.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs leading-5 text-slate-400">
+                    Turn this on if each administration of this medicine also
+                    consumes stock items such as a syringe, cotton, or bandage.
+                  </p>
+                )}
+              </div>
+            </>
           ) : (
             <input type="hidden" {...register("stockItemId")} />
           )}
@@ -449,6 +773,14 @@ export function MedicineForm({
         <MedicineStockItemPickerModal
           onClose={() => setPickerOpen(false)}
           onSelect={handleSelectStockItem}
+        />
+      ) : null}
+
+      {consumablePickerOpen ? (
+        <MedicineConsumablePickerModal
+          search={searchAvailableConsumables}
+          onClose={() => setConsumablePickerOpen(false)}
+          onSelect={handleAddConsumable}
         />
       ) : null}
     </>

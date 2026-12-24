@@ -90,6 +90,24 @@ export async function searchMedicineStockItems(
   return result.stockItems;
 }
 
+/**
+ * Stock items that can be configured as consumables for a medicine. The
+ * backend only accepts active stock items with the CONSUMABLE category.
+ */
+export async function searchConsumableStockItems(
+  search: string,
+): Promise<StockItem[]> {
+  const result = await getStockItems({
+    page: 1,
+    limit: 10,
+    search,
+    isActive: true,
+    itemCategory: "CONSUMABLE",
+  });
+
+  return result.stockItems;
+}
+
 export async function getMedicineOverview(): Promise<MedicineOverview> {
   const response = await apiClient.get<ApiEnvelope<MedicineOverview>>(
     "/medicines/overview",

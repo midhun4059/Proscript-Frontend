@@ -33,6 +33,50 @@ export function getPrescriptionDoctor(
   return isPopulated(prescription.doctorId) ? prescription.doctorId : null;
 }
 
+const PATIENT_PUBLIC_ID_PATTERN =
+  /^pat_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MONGO_OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+export function isValidPatientIdentifier(
+  value: string | null | undefined,
+): value is string {
+  const trimmed = value?.trim();
+
+  if (!trimmed) {
+    return false;
+  }
+
+  return (
+    PATIENT_PUBLIC_ID_PATTERN.test(trimmed) ||
+    MONGO_OBJECT_ID_PATTERN.test(trimmed)
+  );
+}
+
+export function getPrescriptionPatientIdentifier(
+  prescription: Prescription | null | undefined,
+): string | null {
+  if (!prescription) {
+    return null;
+  }
+
+  const patient = prescription.patientId;
+
+  if (typeof patient === "string") {
+    const trimmed = patient.trim();
+    return isValidPatientIdentifier(trimmed) ? trimmed : null;
+  }
+
+  if (!patient) {
+    return null;
+  }
+
+  const identifier = patient.publicId?.trim() || patient._id?.trim();
+
+  return identifier && isValidPatientIdentifier(identifier)
+    ? identifier
+    : null;
+}
+
 export function getPrescriptionPatientName(prescription: Prescription): string {
   const patient = getPrescriptionPatient(prescription);
 
@@ -221,4 +265,32 @@ export function formatPrescriptionDate(
     year: "numeric",
     timeZone: "Asia/Kolkata",
   }).format(date);
+}
+
+export function getPrescriptionHistoryDateParts(
+  value: string | null | undefined,
+): { weekday: string; day: string } {
+  if (!value) {
+    return { weekday: "—", day: "—" };
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return { weekday: "—", day: "—" };
+  }
+
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    timeZone: "Asia/Kolkata",
+  })
+    .format(date)
+    .toUpperCase();
+
+  const day = new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    timeZone: "Asia/Kolkata",
+  }).format(date);
+
+  return { weekday, day };
 }

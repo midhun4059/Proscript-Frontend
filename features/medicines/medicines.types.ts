@@ -16,6 +16,16 @@ export type MedicineConsumable = {
   quantityPerAdministration: number;
 };
 
+export type MedicineConsumablePayload = {
+  stockItemId: string;
+  quantityPerAdministration: number;
+};
+
+export type MedicineResolvedConsumable = {
+  stockItem: MedicineStockItemRef;
+  quantityPerAdministration: number;
+};
+
 export type Medicine = {
   _id: string;
   medicineName: string;
@@ -57,6 +67,7 @@ export type CreateMedicinePayload = {
   route: string;
   isAvailableInClinic: boolean;
   stockItemId: string | null;
+  consumables: MedicineConsumablePayload[];
 };
 
 export type UpdateMedicinePayload = Partial<CreateMedicinePayload>;

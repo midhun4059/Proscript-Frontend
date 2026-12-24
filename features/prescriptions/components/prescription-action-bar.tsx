@@ -5,6 +5,7 @@ import { AlertCircle, LoaderCircle } from "lucide-react";
 type PrescriptionActionBarProps = {
   mode: "create" | "edit";
   submitting: boolean;
+  disabled?: boolean;
   error?: string | null;
   onCancel: () => void;
   onSubmit: () => void;
@@ -13,12 +14,14 @@ type PrescriptionActionBarProps = {
 export function PrescriptionActionBar({
   mode,
   submitting,
+  disabled = false,
   error,
   onCancel,
   onSubmit,
 }: PrescriptionActionBarProps) {
-  const submitLabel = mode === "create" ? "Save Prescription" : "Update Prescription";
   const submittingLabel = mode === "create" ? "Saving..." : "Updating...";
+  const isDisabled = submitting || disabled;
+  const submitLabel = mode === "create" ? "Save Prescription" : "Update Prescription";
 
   return (
     <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm shadow-slate-900/[0.03] sm:p-5">
@@ -36,7 +39,7 @@ export function PrescriptionActionBar({
         <button
           type="button"
           onClick={onCancel}
-          disabled={submitting}
+          disabled={isDisabled}
           className="inline-flex h-11 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white px-5 text-sm font-semibold text-[#536273] transition hover:border-[#CBD5E1] hover:text-[#172B4D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Cancel
@@ -44,7 +47,7 @@ export function PrescriptionActionBar({
         <button
           type="button"
           onClick={onSubmit}
-          disabled={submitting}
+          disabled={isDisabled}
           aria-busy={submitting}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#155EEF] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#004EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/30 disabled:cursor-not-allowed disabled:opacity-70"
         >

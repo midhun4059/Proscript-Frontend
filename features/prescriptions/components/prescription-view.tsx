@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { Pencil } from "lucide-react";
@@ -11,6 +11,7 @@ import type { Doctor } from "@/features/doctors/doctors.types";
 import { getApiErrorMessage } from "@/lib/api/errors";
 
 import { getPrescriptionById } from "../prescriptions.api";
+import { usePrescriptionHistory } from "../prescriptions.history";
 import {
   mapDoctorHeaderData,
   mapPatientDetailsData,
@@ -19,14 +20,22 @@ import {
   PRESCRIPTION_SECTION_META,
 } from "../prescriptions.form";
 import { usePrescriptionPermissions } from "../prescriptions.permissions";
-import type { Prescription } from "../prescriptions.types";
+import type {
+  Prescription,
+  PrescriptionHistoryItem,
+} from "../prescriptions.types";
 import {
   formatPrescriptionDate,
+  getPrescriptionDiagnoses,
   getPrescriptionDoctor,
   getPrescriptionPatient,
+  getPrescriptionPatientIdentifier,
+  getPrescriptionPublicId,
 } from "../prescriptions.utils";
 import { DoctorHeader } from "./doctor-header";
 import { PatientDetailsCard } from "./patient-details-card";
+import { PrescriptionHistoryButton } from "./prescription-history-button";
+import { PrescriptionHistoryDrawer } from "./prescription-history-drawer";
 import {
   PrescriptionBackLink,
   PrescriptionErrorState,
@@ -43,22 +52,62 @@ type PrescriptionViewProps = {
   prescriptionId: string;
 };
 
+type DetailErrorState = {
+  message: string;
+  publicId: string;
+};
+
 export function PrescriptionView({ prescriptionId }: PrescriptionViewProps) {
   const { canViewDetail, canEdit } = usePrescriptionPermissions();
 
   const [prescription, setPrescription] = useState<Prescription | null>(null);
+  const [loadedIdentifier, setLoadedIdentifier] = useState(prescriptionId);
   const [doctorDetail, setDoctorDetail] = useState<Doctor | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [detailLoadingPublicId, setDetailLoadingPublicId] = useState<
+    string | null
+  >(null);
+  const [detailError, setDetailError] = useState<DetailErrorState | null>(null);
+  const detailRequestRef = useRef(0);
+  const detailAbortRef = useRef<AbortController | null>(null);
+
+  const currentPrescriptionPublicId = prescription
+    ? getPrescriptionPublicId(prescription) ?? loadedIdentifier
+    : null;
+  const activeDiagnosis = prescription
+    ? getPrescriptionDiagnoses(prescription).join(", ") || null
+    : null;
+  const historyPatientId = useMemo(
+    () => getPrescriptionPatientIdentifier(prescription),
+    [prescription],
+  );
+  const {
+    history,
+    loading: historyLoading,
+    error: historyError,
+    canRefresh: canRefreshHistory,
+    refresh: refreshHistory,
+  } = usePrescriptionHistory({
+    patientId: historyPatientId,
+    canView: canViewDetail,
+  });
+
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
+
   const loadPrescription = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
+    setDetailError(null);
+    setDetailLoadingPublicId(null);
 
     try {
       const result = await getPrescriptionById(prescriptionId);
       setPrescription(result);
+      setLoadedIdentifier(result.publicId?.trim() || prescriptionId);
 
       const doctor = getPrescriptionDoctor(result);
 
@@ -75,6 +124,7 @@ export function PrescriptionView({ prescriptionId }: PrescriptionViewProps) {
     } catch (error) {
       setPrescription(null);
       setDoctorDetail(null);
+      setLoadedIdentifier(prescriptionId);
       setLoadError(getApiErrorMessage(error));
     } finally {
       setLoading(false);
@@ -87,6 +137,110 @@ export function PrescriptionView({ prescriptionId }: PrescriptionViewProps) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the prescription for the read-only view.
     void loadPrescription();
   }, [canViewDetail, loadPrescription, reloadKey]);
+
+  useEffect(() => {
+    return () => {
+      detailRequestRef.current += 1;
+      detailAbortRef.current?.abort();
+      detailAbortRef.current = null;
+    };
+  }, []);
+
+  const loadSelectedPrescription = useCallback(
+    async (targetPublicId: string) => {
+      detailAbortRef.current?.abort();
+
+      const controller = new AbortController();
+      const requestId = ++detailRequestRef.current;
+      detailAbortRef.current = controller;
+
+      setDetailLoadingPublicId(targetPublicId);
+      setDetailError(null);
+
+      try {
+        const result = await getPrescriptionById(
+          targetPublicId,
+          controller.signal,
+        );
+
+        if (
+          requestId !== detailRequestRef.current ||
+          controller.signal.aborted
+        ) {
+          return;
+        }
+
+        setPrescription(result);
+        setLoadedIdentifier(result.publicId?.trim() || targetPublicId);
+        setDetailLoadingPublicId(null);
+
+        const doctor = getPrescriptionDoctor(result);
+
+        if (doctor?._id) {
+          try {
+            const info = await getDoctorById(doctor._id);
+
+            if (
+              requestId === detailRequestRef.current &&
+              !controller.signal.aborted
+            ) {
+              setDoctorDetail(info);
+            }
+          } catch {
+            if (
+              requestId === detailRequestRef.current &&
+              !controller.signal.aborted
+            ) {
+              setDoctorDetail(null);
+            }
+          }
+        } else {
+          setDoctorDetail(null);
+        }
+      } catch (error) {
+        if (
+          requestId !== detailRequestRef.current ||
+          controller.signal.aborted
+        ) {
+          return;
+        }
+
+        setDetailError({
+          message: getApiErrorMessage(error),
+          publicId: targetPublicId,
+        });
+        setDetailLoadingPublicId(null);
+      }
+    },
+    [],
+  );
+
+  const handleSelectHistoryItem = useCallback(
+    (item: PrescriptionHistoryItem) => {
+      if (!item.publicId || item.publicId === currentPrescriptionPublicId) {
+        return;
+      }
+
+      if (detailLoadingPublicId === item.publicId) {
+        return;
+      }
+
+      void loadSelectedPrescription(item.publicId);
+    },
+    [
+      currentPrescriptionPublicId,
+      detailLoadingPublicId,
+      loadSelectedPrescription,
+    ],
+  );
+
+  const retrySelectedPrescription = useCallback(() => {
+    if (!detailError) {
+      return;
+    }
+
+    void loadSelectedPrescription(detailError.publicId);
+  }, [detailError, loadSelectedPrescription]);
 
   const formValues = useMemo(
     () => (prescription ? mapPrescriptionToFormValues(prescription) : null),
@@ -107,26 +261,38 @@ export function PrescriptionView({ prescriptionId }: PrescriptionViewProps) {
     );
   }
 
-  const publicId = prescription?.publicId?.trim() || prescriptionId;
+  const publicId = prescription?.publicId?.trim() || loadedIdentifier;
+  const historyButtonDisabled = loading;
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <PrescriptionBackLink />
-        {canEdit && prescription ? (
-          <Link
-            href={
-              `/prescription/${encodeURIComponent(publicId)}/edit` as Route
-            }
-            className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl bg-[#155EEF] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#004EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/30 sm:self-auto"
-          >
-            <Pencil className="size-4" aria-hidden="true" />
-            Edit Prescription
-          </Link>
-        ) : null}
-      </div>
+      <div
+        inert={historyOpen ? true : undefined}
+        className="space-y-4 lg:space-y-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <PrescriptionBackLink />
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <PrescriptionHistoryButton
+              open={historyOpen}
+              onToggle={() => setHistoryOpen((current) => !current)}
+              disabled={historyButtonDisabled}
+            />
+            {canEdit && prescription ? (
+              <Link
+                href={
+                  `/prescription/${encodeURIComponent(publicId)}/edit` as Route
+                }
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#155EEF] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#004EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/30"
+              >
+                <Pencil className="size-4" aria-hidden="true" />
+                Edit Prescription
+              </Link>
+            ) : null}
+          </div>
+        </div>
 
-      {loading ? (
+        {loading ? (
         <PrescriptionLoadingState />
       ) : !prescription || !formValues ? (
         <PrescriptionErrorState
@@ -185,6 +351,22 @@ export function PrescriptionView({ prescriptionId }: PrescriptionViewProps) {
           </div>
         </>
       )}
+      </div>
+
+      <PrescriptionHistoryDrawer
+        open={historyOpen}
+        onClose={closeHistory}
+        history={history}
+        loading={historyLoading}
+        error={historyError}
+        onRetry={canRefreshHistory ? refreshHistory : undefined}
+        currentPrescriptionPublicId={currentPrescriptionPublicId}
+        activeDiagnosis={activeDiagnosis}
+        loadingPublicId={detailLoadingPublicId}
+        detailError={detailError?.message ?? null}
+        onRetryDetail={detailError ? retrySelectedPrescription : undefined}
+        onSelect={handleSelectHistoryItem}
+      />
     </div>
   );
 }

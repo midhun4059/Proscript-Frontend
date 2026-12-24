@@ -47,6 +47,10 @@ export type StockItem = {
   itemForm: StockItemForm | null;
   baseUnit: StockBaseUnit;
   reorderLevel: number;
+  /** Derived on the backend as the sum of quantityPurchased across batches. */
+  totalQuantityPurchased: number;
+  /** Derived on the backend as the sum of quantityAvailable across batches. */
+  totalQuantityAvailable: number;
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;

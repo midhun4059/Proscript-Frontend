@@ -13,12 +13,18 @@ export type ReminderChannel = "whatsapp" | "sms";
 
 export type PrescriptionPatientRef = {
   _id: string;
+  publicId?: string;
   patientCode?: string;
   fullName?: string;
   age?: number | null;
   dateOfBirth?: string | null;
   gender?: string;
   phoneNumber?: string | null;
+};
+
+export type PrescriptionHistoryItem = {
+  publicId: string;
+  date: string;
 };
 
 export type PrescriptionUserRef = {

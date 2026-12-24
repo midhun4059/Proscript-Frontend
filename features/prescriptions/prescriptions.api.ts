@@ -5,6 +5,7 @@ import type {
   CreatePrescriptionPayload,
   Prescription,
   PrescriptionDeleteResult,
+  PrescriptionHistoryItem,
   PrescriptionOverview,
   PrescriptionsListResponse,
   PrescriptionsQuery,
@@ -22,11 +23,27 @@ export async function getPrescriptions(
   return response.data.data;
 }
 
+export async function getPrescriptionHistory(
+  patientId: string,
+  signal?: AbortSignal,
+): Promise<PrescriptionHistoryItem[]> {
+  const response = await apiClient.get<ApiEnvelope<PrescriptionHistoryItem[]>>(
+    `/prescriptions/patient/${encodeURIComponent(patientId)}/history`,
+    { signal },
+  );
+
+  const history = response.data?.data;
+
+  return Array.isArray(history) ? history : [];
+}
+
 export async function getPrescriptionById(
   prescriptionId: string,
+  signal?: AbortSignal,
 ): Promise<Prescription> {
   const response = await apiClient.get<ApiEnvelope<Prescription>>(
     `/prescriptions/${encodeURIComponent(prescriptionId)}`,
+    { signal },
   );
 
   return response.data.data;

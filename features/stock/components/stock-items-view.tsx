@@ -401,12 +401,13 @@ export function StockItemsView() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-left">
+            <table className="w-full min-w-[1040px] text-left">
               <thead>
                 <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
                   <th className="px-5 py-3">Item</th>
                   <th className="px-5 py-3">Category</th>
                   <th className="px-5 py-3">Base unit</th>
+                  <th className="px-5 py-3">Available stock</th>
                   <th className="px-5 py-3">Reorder level</th>
                   <th className="px-5 py-3">Status</th>
                   {showActions ? (
@@ -415,117 +416,141 @@ export function StockItemsView() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
-                  <tr
-                    key={item._id}
-                    className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"
-                  >
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={cn(
-                            "flex size-10 shrink-0 items-center justify-center rounded-xl ring-1",
-                            getStockCategoryClasses(item.itemCategory),
-                          )}
-                        >
-                          <Package className="size-4.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <Link
-                            href={`/stock/${item._id}` as Route}
+                {items.map((item) => {
+                  const baseUnitLabel = STOCK_BASE_UNIT_LABELS[item.baseUnit];
+                  const lowStock =
+                    item.isActive &&
+                    item.totalQuantityAvailable <= item.reorderLevel;
+
+                  return (
+                    <tr
+                      key={item._id}
+                      className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"
+                    >
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <span
                             className={cn(
-                              "block truncate text-sm font-semibold text-slate-900 transition-colors",
-                              THEME.linkHover,
+                              "flex size-10 shrink-0 items-center justify-center rounded-xl ring-1",
+                              getStockCategoryClasses(item.itemCategory),
                             )}
                           >
-                            {item.itemName}
-                          </Link>
-                          <span className="mt-0.5 inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
-                            {item.itemCode}
+                            <Package className="size-4.5" />
                           </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <p className="text-sm font-medium text-slate-800">
-                        {STOCK_CATEGORY_LABELS[item.itemCategory]}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {item.itemForm
-                          ? STOCK_ITEM_FORM_LABELS[item.itemForm]
-                          : "Form not specified"}
-                      </p>
-                    </td>
-                    <td className="px-5 py-4 text-sm text-slate-600">
-                      {STOCK_BASE_UNIT_LABELS[item.baseUnit]}
-                    </td>
-                    <td className="px-5 py-4 text-sm font-medium text-slate-800">
-                      {formatStockNumber(item.reorderLevel)}{" "}
-                      <span className="text-xs font-normal text-slate-400">
-                        {STOCK_BASE_UNIT_LABELS[item.baseUnit]}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <StatusBadge active={item.isActive} />
-                    </td>
-                    {showActions ? (
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-1">
-                          {canViewItem ? (
+                          <div className="min-w-0">
                             <Link
                               href={`/stock/${item._id}` as Route}
                               className={cn(
-                                "rounded-lg p-2 text-slate-500 transition",
-                                THEME.iconActionHover,
+                                "block truncate text-sm font-semibold text-slate-900 transition-colors",
+                                THEME.linkHover,
                               )}
-                              aria-label={`View ${item.itemName}`}
-                              title="View stock item and batches"
                             >
-                              <Eye className="size-4" />
+                              {item.itemName}
                             </Link>
-                          ) : null}
-                          {canEditItem ? (
-                            <Link
-                              href={`/stock/${item._id}/edit` as Route}
-                              className={cn(
-                                "rounded-lg p-2 text-slate-500 transition",
-                                THEME.iconActionHover,
-                              )}
-                              aria-label={`Edit ${item.itemName}`}
-                              title="Edit stock item"
-                            >
-                              <Pencil className="size-4" />
-                            </Link>
-                          ) : null}
-                          {canManageItemStatus ? (
-                            <button
-                              type="button"
-                              onClick={() => setStatusTarget(item)}
-                              className={cn(
-                                "rounded-lg p-2 transition",
-                                item.isActive
-                                  ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                                  : "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
-                              )}
-                              aria-label={
-                                item.isActive
-                                  ? `Deactivate ${item.itemName}`
-                                  : `Activate ${item.itemName}`
-                              }
-                              title={
-                                item.isActive
-                                  ? "Deactivate stock item"
-                                  : "Activate stock item"
-                              }
-                            >
-                              <Power className="size-4" />
-                            </button>
-                          ) : null}
+                            <span className="mt-0.5 inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                              {item.itemCode}
+                            </span>
+                          </div>
                         </div>
                       </td>
-                    ) : null}
-                  </tr>
-                ))}
+                      <td className="px-5 py-4">
+                        <p className="text-sm font-medium text-slate-800">
+                          {STOCK_CATEGORY_LABELS[item.itemCategory]}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {item.itemForm
+                            ? STOCK_ITEM_FORM_LABELS[item.itemForm]
+                            : "Form not specified"}
+                        </p>
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {baseUnitLabel}
+                      </td>
+                      <td className="px-5 py-4">
+                        <p
+                          className={cn(
+                            "text-sm font-semibold",
+                            lowStock ? "text-rose-600" : "text-slate-900",
+                          )}
+                        >
+                          {formatStockNumber(item.totalQuantityAvailable)}{" "}
+                          <span className="text-xs font-normal text-slate-400">
+                            {baseUnitLabel}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          of {formatStockNumber(item.totalQuantityPurchased)}{" "}
+                          purchased
+                        </p>
+                      </td>
+                      <td className="px-5 py-4 text-sm font-medium text-slate-800">
+                        {formatStockNumber(item.reorderLevel)}{" "}
+                        <span className="text-xs font-normal text-slate-400">
+                          {baseUnitLabel}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <StatusBadge active={item.isActive} />
+                      </td>
+                      {showActions ? (
+                        <td className="px-5 py-4">
+                          <div className="flex items-center justify-end gap-1">
+                            {canViewItem ? (
+                              <Link
+                                href={`/stock/${item._id}` as Route}
+                                className={cn(
+                                  "rounded-lg p-2 text-slate-500 transition",
+                                  THEME.iconActionHover,
+                                )}
+                                aria-label={`View ${item.itemName}`}
+                                title="View stock item and batches"
+                              >
+                                <Eye className="size-4" />
+                              </Link>
+                            ) : null}
+                            {canEditItem ? (
+                              <Link
+                                href={`/stock/${item._id}/edit` as Route}
+                                className={cn(
+                                  "rounded-lg p-2 text-slate-500 transition",
+                                  THEME.iconActionHover,
+                                )}
+                                aria-label={`Edit ${item.itemName}`}
+                                title="Edit stock item"
+                              >
+                                <Pencil className="size-4" />
+                              </Link>
+                            ) : null}
+                            {canManageItemStatus ? (
+                              <button
+                                type="button"
+                                onClick={() => setStatusTarget(item)}
+                                className={cn(
+                                  "rounded-lg p-2 transition",
+                                  item.isActive
+                                    ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                                    : "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
+                                )}
+                                aria-label={
+                                  item.isActive
+                                    ? `Deactivate ${item.itemName}`
+                                    : `Activate ${item.itemName}`
+                                }
+                                title={
+                                  item.isActive
+                                    ? "Deactivate stock item"
+                                    : "Activate stock item"
+                                }
+                              >
+                                <Power className="size-4" />
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

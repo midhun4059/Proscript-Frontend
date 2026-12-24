@@ -558,99 +558,101 @@ function QueueCard({
       ) : null}
 
       <section className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
-        <div className="border-b border-[#EAECF0] p-4 sm:p-5">
-          <div className="flex flex-col gap-4">
-            <form onSubmit={handleSearchSubmit} className="relative w-full">
+        <div className="border-b border-[#EAECF0] px-4 py-3 sm:px-5 sm:py-4">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-[minmax(0,10rem)_repeat(3,minmax(0,1fr))] md:gap-2 xl:grid-cols-[minmax(0,14rem)_repeat(3,minmax(0,1fr))] 2xl:grid-cols-[minmax(0,16rem)_repeat(3,minmax(0,1fr))]">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="relative w-full sm:col-span-3 sm:max-w-sm md:col-span-1 md:max-w-none"
+            >
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-[#98A2B3]"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#98A2B3]"
               />
               <input
                 type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search by patient name, symptoms, doctor, or appointment details"
-                className="h-11 w-full rounded-xl border border-[#D0D5DD] bg-white pl-11 pr-4 text-sm text-[#101828] shadow-sm outline-none transition placeholder:text-[#98A2B3] focus:border-[#155EEF] focus:ring-4 focus:ring-[#155EEF]/10"
+                placeholder="Search..."
+                aria-label="Search appointments by patient, symptoms, doctor, or appointment details"
+                className="h-10 w-full rounded-lg border border-[#D0D5DD] bg-white pl-9 pr-3 text-sm text-[#101828] shadow-sm outline-none transition placeholder:text-[#98A2B3] focus:border-[#155EEF] focus:ring-4 focus:ring-[#155EEF]/10 md:h-9"
               />
             </form>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <div className="relative">
-                <label className="sr-only" htmlFor="appointment-date-filter">
-                  Appointment date
-                </label>
-                <CalendarDays
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#98A2B3]"
-                />
-                <input
-                  id="appointment-date-filter"
-                  type="date"
-                  value={dateFilter}
-                  onChange={(event) => {
-                    setDateFilter(event.target.value);
-                    setPage(1);
-                  }}
-                  className="h-11 w-full rounded-xl border border-[#D0D5DD] bg-white pl-10 pr-3.5 text-sm text-[#344054] shadow-sm outline-none transition focus:border-[#155EEF] focus:ring-4 focus:ring-[#155EEF]/10"
-                  aria-label="Filter by appointment date"
-                />
-              </div>
+            <div className="relative min-w-0">
+              <label className="sr-only" htmlFor="appointment-date-filter">
+                Appointment date
+              </label>
+              <CalendarDays
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-[#98A2B3]"
+              />
+              <input
+                id="appointment-date-filter"
+                type="date"
+                value={dateFilter}
+                onChange={(event) => {
+                  setDateFilter(event.target.value);
+                  setPage(1);
+                }}
+                className="h-10 w-full rounded-lg border border-[#D0D5DD] bg-white pl-8 pr-2 text-[13px] text-[#344054] shadow-sm outline-none transition focus:border-[#155EEF] focus:ring-4 focus:ring-[#155EEF]/10 md:h-9"
+                aria-label="Filter by appointment date"
+              />
+            </div>
 
-              <div className="relative">
-                <label className="sr-only" htmlFor="appointment-status-filter">
-                  Status
-                </label>
-                <select
-                  id="appointment-status-filter"
-                  value={statusFilter}
-                  onChange={(event) => {
-                    setStatusFilter(event.target.value as StatusFilter);
-                    setPage(1);
-                  }}
-                  className="h-11 w-full appearance-none rounded-xl border border-[#D0D5DD] bg-white pl-3.5 pr-10 text-sm text-[#344054] shadow-sm outline-none transition focus:border-[#155EEF] focus:ring-4 focus:ring-[#155EEF]/10"
-                  aria-label="Filter by appointment status"
-                >
-                  <option value="all">All statuses</option>
-                  {APPOINTMENT_STATUS_OPTIONS.map((status) => (
-                    <option key={status} value={status}>
-                      {status}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-[#98A2B3]"
-                />
-              </div>
+            <div className="relative min-w-0">
+              <label className="sr-only" htmlFor="appointment-status-filter">
+                Status
+              </label>
+              <select
+                id="appointment-status-filter"
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value as StatusFilter);
+                  setPage(1);
+                }}
+                className="h-10 w-full appearance-none rounded-lg border border-[#D0D5DD] bg-white pl-2.5 pr-7 text-[13px] text-[#344054] shadow-sm outline-none transition focus:border-[#155EEF] focus:ring-4 focus:ring-[#155EEF]/10 md:h-9"
+                aria-label="Filter by appointment status"
+              >
+                <option value="all">All statuses</option>
+                {APPOINTMENT_STATUS_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[#98A2B3]"
+              />
+            </div>
 
-              <div className="relative">
-                <label className="sr-only" htmlFor="appointment-severity-filter">
-                  Severity
-                </label>
-                <select
-                  id="appointment-severity-filter"
-                  value={severityFilter}
-                  onChange={(event) => {
-                    setSeverityFilter(
-                      event.target.value as AppointmentSeverityFilter | "",
-                    );
-                    setPage(1);
-                  }}
-                  className="h-11 w-full appearance-none rounded-xl border border-[#D0D5DD] bg-white pl-3.5 pr-10 text-sm text-[#344054] shadow-sm outline-none transition focus:border-[#155EEF] focus:ring-4 focus:ring-[#155EEF]/10"
-                  aria-label="Filter by clinical severity"
-                >
-                  <option value="">All severities</option>
-                  {APPOINTMENT_SEVERITY_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-[#98A2B3]"
-                />
-              </div>
+            <div className="relative min-w-0">
+              <label className="sr-only" htmlFor="appointment-severity-filter">
+                Severity
+              </label>
+              <select
+                id="appointment-severity-filter"
+                value={severityFilter}
+                onChange={(event) => {
+                  setSeverityFilter(
+                    event.target.value as AppointmentSeverityFilter | "",
+                  );
+                  setPage(1);
+                }}
+                className="h-10 w-full appearance-none rounded-lg border border-[#D0D5DD] bg-white pl-2.5 pr-7 text-[13px] text-[#344054] shadow-sm outline-none transition focus:border-[#155EEF] focus:ring-4 focus:ring-[#155EEF]/10 md:h-9"
+                aria-label="Filter by clinical severity"
+              >
+                <option value="">All severities</option>
+                {APPOINTMENT_SEVERITY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[#98A2B3]"
+              />
             </div>
           </div>
         </div>

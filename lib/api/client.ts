@@ -141,6 +141,10 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error: unknown) => {
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
     if (!axios.isAxiosError(error)) {
       return Promise.reject(error);
     }
