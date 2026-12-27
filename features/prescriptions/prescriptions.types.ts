@@ -1,5 +1,19 @@
 export type PrescriptionStatus = "draft" | "finalized";
 
+export type ConsultationType = "normal" | "special";
+
+export type ConsultationFeeConfig = {
+  normalFee?: number | null;
+  isSpecialFeeEnabled?: boolean | null;
+  specialFee?: number | null;
+};
+
+export type ConsultationFeeSnapshot = {
+  type: ConsultationType;
+  label: string;
+  amount: number;
+};
+
 export type FollowUpStatus =
   | "pending"
   | "appointment_created"
@@ -119,6 +133,8 @@ export type Prescription = {
   generalAdvice: string[];
   medications: PrescriptionMedicineItem[];
   supplements: PrescriptionMedicineItem[];
+  consultationType?: ConsultationType;
+  consultationFeeSnapshot?: ConsultationFeeSnapshot | null;
   prescriptionStatus: PrescriptionStatus;
   followUp?: PrescriptionFollowUp | null;
   createdBy?: string | PrescriptionUserRef | null;
@@ -190,6 +206,7 @@ export type CreatePrescriptionPayload = {
   generalAdvice?: string[];
   medications?: PrescriptionMedicinePayload[];
   supplements?: PrescriptionMedicinePayload[];
+  consultationType?: ConsultationType;
   prescriptionStatus?: PrescriptionStatus;
   followUpDate?: string | null;
 };

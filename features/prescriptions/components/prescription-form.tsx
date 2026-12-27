@@ -10,6 +10,7 @@ import {
   createEmptyPrescriptionDrafts,
   createEmptyPrescriptionFormValues,
   createMedicineRowFromMedicine,
+  getConsultationFeeOptions,
   MAX_PRESCRIPTION_MEDICINE_ROWS,
   PRESCRIPTION_SECTION_KEYS,
   PRESCRIPTION_SECTION_META,
@@ -26,10 +27,12 @@ import {
   type SimplePrescriptionSectionKey,
   type TableRowErrorState,
 } from "../prescriptions.form";
+import type { ConsultationFeeConfig } from "../prescriptions.types";
 import { DoctorHeader } from "./doctor-header";
 import { MedicineTable } from "./medicine-table";
 import { PatientDetailsCard } from "./patient-details-card";
 import { PrescriptionActionBar } from "./prescription-action-bar";
+import { PrescriptionConsultationFee } from "./prescription-consultation-fee";
 import { PrescriptionSectionIcon } from "./prescription-section-icon";
 import { SimplePrescriptionSection } from "./simple-prescription-section";
 
@@ -37,6 +40,7 @@ type PrescriptionFormProps = {
   mode: "create" | "edit";
   doctor: PrescriptionDoctorHeaderData;
   patient: PrescriptionPatientDetailsData;
+  consultationFeeConfig?: ConsultationFeeConfig | null;
   prescriptionDate: string;
   initialValues?: PrescriptionFormValues;
   submitting: boolean;
@@ -51,6 +55,7 @@ export function PrescriptionForm({
   mode,
   doctor,
   patient,
+  consultationFeeConfig,
   prescriptionDate,
   initialValues,
   submitting,
@@ -65,6 +70,10 @@ export function PrescriptionForm({
   >(() => new Set(PRESCRIPTION_SECTION_KEYS));
   const [values, setValues] = useState<PrescriptionFormValues>(
     () => initialValues ?? createEmptyPrescriptionFormValues(),
+  );
+  const consultationOptions = useMemo(
+    () => getConsultationFeeOptions(consultationFeeConfig),
+    [consultationFeeConfig],
   );
   const [drafts, setDrafts] = useState<PrescriptionDrafts>(
     createEmptyPrescriptionDrafts,
@@ -234,6 +243,15 @@ export function PrescriptionForm({
     });
   }
 
+  function handleConsultationTypeChange(value: PrescriptionFormValues["consultationType"]) {
+    setValues((current) =>
+      current.consultationType === value
+        ? current
+        : { ...current, consultationType: value },
+    );
+    setLocalError(null);
+  }
+
   function handleAddRow(section: MedicineTableSectionKey) {
     updateMedicineRows(section, (rows) =>
       rows.length >= MAX_PRESCRIPTION_MEDICINE_ROWS
@@ -332,7 +350,10 @@ export function PrescriptionForm({
       return;
     }
 
-    const validation = validatePrescriptionFormValues(values);
+    const validation = validatePrescriptionFormValues(
+      values,
+      consultationOptions,
+    );
     setRowErrors(validation.rowErrors);
 
     if (!validation.valid) {
@@ -375,6 +396,12 @@ export function PrescriptionForm({
       <PatientDetailsCard
         patient={patient}
         prescriptionDate={prescriptionDate}
+      />
+      <PrescriptionConsultationFee
+        options={consultationOptions}
+        value={values.consultationType}
+        disabled={isLocked}
+        onChange={handleConsultationTypeChange}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">

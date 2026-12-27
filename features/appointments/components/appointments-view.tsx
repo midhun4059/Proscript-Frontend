@@ -709,7 +709,7 @@ function QueueCard({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1280px] border-collapse text-left">
+            <table className="w-full min-w-[880px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#EAECF0] bg-[#F8FAFC]">
                   {[
@@ -725,7 +725,7 @@ function QueueCard({
                   ].map((label) => (
                     <th
                       key={label}
-                      className="px-4 py-3.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-[#667085]"
+                      className="whitespace-nowrap px-2 py-2.5 text-[10px] font-semibold uppercase tracking-[0.03em] text-[#667085]"
                     >
                       {label}
                     </th>
@@ -750,53 +750,53 @@ function QueueCard({
                       key={appointment._id}
                       className="border-b border-[#EAECF0] transition-colors last:border-0 hover:bg-[#F8FAFC]"
                     >
-                      <td className="px-4 py-4 align-middle text-sm font-semibold text-[#475467]">
+                      <td className="px-2 py-3 align-middle text-[12px] font-semibold text-[#475467]">
                         {serialNumber}
                       </td>
 
-                      <td className="px-4 py-4 align-middle">
+                      <td className="px-2 py-3 align-middle">
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="break-words text-sm font-semibold text-[#101828]">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="break-words text-[13px] font-semibold leading-[18px] text-[#101828]">
                               {getAppointmentPatientName(appointment)}
                             </p>
                             {appointment.existingPatient === false ? (
-                              <span className="inline-flex items-center rounded-full bg-[#EFF8FF] px-2 py-0.5 text-[10px] font-bold tracking-[0.04em] text-[#175CD3] ring-1 ring-inset ring-[#B2DDFF]">
+                              <span className="inline-flex items-center rounded-full bg-[#EFF8FF] px-1.5 py-0 text-[9px] font-bold tracking-[0.04em] text-[#175CD3] ring-1 ring-inset ring-[#B2DDFF]">
                                 NEW
                               </span>
                             ) : null}
                           </div>
-                          <p className="mt-1 text-xs text-[#667085]">
+                          <p className="mt-0.5 text-[11px] text-[#667085]">
                             {getAppointmentPatientPhone(appointment)}
                           </p>
                         </div>
                       </td>
 
-                      <td className="px-4 py-4 align-middle">
-                        <p className="max-w-[14rem] break-words text-sm font-medium leading-5 text-[#101828]">
+                      <td className="px-2 py-3 align-middle">
+                        <p className="max-w-[9.5rem] break-words text-[12.5px] font-medium leading-[17px] text-[#101828]">
                           {getAppointmentDoctorName(appointment)}
                         </p>
                       </td>
 
-                      <td className="px-4 py-4 align-middle">
-                        <p className="whitespace-nowrap text-sm font-semibold text-[#101828]">
+                      <td className="px-2 py-3 align-middle">
+                        <p className="whitespace-nowrap text-[12.5px] font-semibold text-[#101828]">
                           {formatAppointmentTime(appointment.appointmentDateTime)}
                         </p>
                       </td>
 
-                      <td className="px-4 py-4 align-middle">
+                      <td className="px-2 py-3 align-middle">
                         <p
-                          className="line-clamp-2 max-w-[16rem] text-sm leading-5 text-[#475467]"
+                          className="line-clamp-2 max-w-[10rem] text-[12px] leading-[17px] text-[#475467]"
                           title={appointment.disease || ""}
                         >
                           {appointment.disease || "-"}
                         </p>
                       </td>
 
-                      <td className="px-4 py-4 align-middle">
+                      <td className="px-2 py-3 align-middle">
                         <span
                           className={cn(
-                            "inline-flex min-h-7 items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset",
+                            "inline-flex min-h-6 items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold ring-1 ring-inset",
                             getSeverityClasses(appointment.severityRating),
                           )}
                         >
@@ -804,8 +804,9 @@ function QueueCard({
                         </span>
                       </td>
 
-                      <td className="px-4 py-4 align-middle">
+                      <td className="px-2 py-3 align-middle">
                         <AppointmentStatusSelect
+                          compact
                           value={appointment.appointmentStatus}
                           disabled={statusChangeDisabled}
                           loading={statusUpdating}
@@ -816,24 +817,24 @@ function QueueCard({
                         />
                       </td>
 
-                      <td className="px-4 py-4 align-middle">
-                        <div className="flex items-center gap-2">
+                      <td className="px-2 py-3 align-middle">
+                        <div className="flex items-center gap-0.5">
                           <Link
                             href={`/appointments/${getAppointmentPublicId(appointment)}` as Route}
-                            className="inline-flex size-9 items-center justify-center rounded-full border border-[#D0D5DD] bg-white text-[#475467] shadow-sm transition hover:border-[#98A2B3] hover:bg-[#F8FAFC] hover:text-[#155EEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/20"
+                            className="inline-flex size-7 items-center justify-center rounded-lg text-[#667085] transition hover:bg-[#EFF4FF] hover:text-[#155EEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/20"
                             aria-label={`View appointment for ${getAppointmentPatientName(appointment)}`}
                             title="View appointment"
                           >
-                            <Eye className="size-4" />
+                            <Eye className="size-3.5" />
                           </Link>
                           {canEdit ? (
                             <Link
                               href={`/appointments/${getAppointmentPublicId(appointment)}/edit` as Route}
-                              className="inline-flex size-9 items-center justify-center rounded-full border border-[#D0D5DD] bg-white text-[#475467] shadow-sm transition hover:border-[#98A2B3] hover:bg-[#F8FAFC] hover:text-[#155EEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/20"
+                              className="inline-flex size-7 items-center justify-center rounded-lg text-[#667085] transition hover:bg-[#EFF4FF] hover:text-[#155EEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/20"
                               aria-label={`Edit appointment for ${getAppointmentPatientName(appointment)}`}
                               title="Edit appointment"
                             >
-                              <Pencil className="size-4" />
+                              <Pencil className="size-3.5" />
                             </Link>
                           ) : null}
                           {canDelete ? (
@@ -843,21 +844,21 @@ function QueueCard({
                                 setDeleteError(null);
                                 setDeleteTarget(appointment);
                               }}
-                              className="inline-flex size-9 items-center justify-center rounded-full border border-[#D0D5DD] bg-white text-[#475467] shadow-sm transition hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC2626]/15"
+                              className="inline-flex size-7 items-center justify-center rounded-lg text-[#667085] transition hover:bg-[#FEF2F2] hover:text-[#DC2626] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC2626]/15"
                               aria-label={`Delete appointment for ${getAppointmentPatientName(appointment)}`}
                               title="Delete appointment"
                             >
-                              <Trash2 className="size-4" />
+                              <Trash2 className="size-3.5" />
                             </button>
                           ) : null}
                         </div>
                       </td>
 
-                      <td className="px-4 py-4 align-middle">
+                      <td className="px-2 py-3 align-middle">
                         <Link
                           href={`/appointments/${getAppointmentPublicId(appointment)}` as Route}
                           className={cn(
-                            "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-xs font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/25",
+                            "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF]/25",
                             consultAvailable
                               ? "bg-[#155EEF] text-white hover:bg-[#004EEB]"
                               : "bg-[#F2F4F7] text-[#98A2B3] ring-1 ring-inset ring-[#E4E7EC]",

@@ -363,6 +363,7 @@ export function PrescriptionEditView({
           patient={mapPatientDetailsData(
             getPrescriptionPatient(prescription),
           )}
+          consultationFeeConfig={doctorDetail?.consultationFee ?? null}
           prescriptionDate={formatPrescriptionDate(prescription.createdAt)}
           initialValues={initialValues}
           submitting={submitting}

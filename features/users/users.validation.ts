@@ -58,3 +58,61 @@ export type UserFormValues = {
   confirmPassword: string;
   roleId: string;
 };
+
+export const currentPasswordFormSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+});
+
+export type CurrentPasswordFormValues = z.infer<
+  typeof currentPasswordFormSchema
+>;
+
+export function newPasswordFormSchema(currentPassword: string) {
+  return z
+    .object({
+      newPassword: z.string(),
+      confirmPassword: z.string(),
+    })
+    .superRefine((values, ctx) => {
+      if (values.newPassword.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["newPassword"],
+          message: "New password is required",
+        });
+      } else if (values.newPassword.length < 8) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["newPassword"],
+          message: "New password must be at least 8 characters",
+        });
+      } else if (values.newPassword === currentPassword) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["newPassword"],
+          message: "New password must be different from the current password",
+        });
+      }
+
+      if (values.confirmPassword.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["confirmPassword"],
+          message: "Please confirm the new password",
+        });
+        return;
+      }
+
+      if (values.newPassword !== values.confirmPassword) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["confirmPassword"],
+          message: "Passwords do not match",
+        });
+      }
+    });
+}
+
+export type NewPasswordFormValues = z.infer<
+  ReturnType<typeof newPasswordFormSchema>
+>;

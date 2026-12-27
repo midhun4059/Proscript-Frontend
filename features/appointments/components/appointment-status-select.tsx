@@ -15,6 +15,7 @@ type AppointmentStatusSelectProps = {
   value: AppointmentStatus;
   disabled?: boolean;
   loading?: boolean;
+  compact?: boolean;
   label: string;
   onChange: (status: AppointmentStatus) => void;
 };
@@ -34,6 +35,7 @@ export function AppointmentStatusSelect({
   value,
   disabled = false,
   loading = false,
+  compact = false,
   label,
   onChange,
 }: AppointmentStatusSelectProps) {
@@ -139,9 +141,18 @@ export function AppointmentStatusSelect({
           updateMenuPosition();
           setOpen(true);
         }}
-        className={cn(styles.statusControl, getStatusClasses(value))}
+        className={cn(
+          styles.statusControl,
+          compact && styles.statusControlCompact,
+          getStatusClasses(value),
+        )}
       >
-        <span className="flex min-w-0 items-center gap-2 truncate">
+        <span
+          className={cn(
+            "flex min-w-0 items-center truncate",
+            compact ? "gap-1.5" : "gap-2",
+          )}
+        >
           {loading ? (
             <LoaderCircle className="size-3.5 animate-spin" />
           ) : (

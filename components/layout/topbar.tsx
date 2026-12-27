@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { LogOut, Menu } from "lucide-react";
@@ -11,6 +12,7 @@ import {
   selectUserRoleName,
 } from "@/features/auth/auth.selectors";
 import { APP_ROUTES } from "@/lib/routes/app-routes";
+import { getInitials } from "@/lib/utils/format";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 type TopbarProps = {
@@ -18,19 +20,6 @@ type TopbarProps = {
   onShowSidebar: () => void;
   sidebarCollapsed: boolean;
 };
-
-function getInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-
-  if (parts.length === 0) {
-    return "PS";
-  }
-
-  return parts
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 export function Topbar({
   onOpenMenu,
@@ -87,19 +76,28 @@ export function Topbar({
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="hidden text-right sm:block">
-            <p className="max-w-48 truncate text-sm font-semibold text-slate-900">
-              {user?.fullName ?? "ProScript user"}
-            </p>
-            <p className="text-xs text-slate-500">{roleName}</p>
-          </div>
-
-          <div
-            aria-hidden="true"
-            className="flex size-10 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white shadow-sm"
+          <Link
+            href={APP_ROUTES.profile as Route}
+            title="Open profile"
+            aria-label={`Open profile for ${user?.fullName ?? "current user"}`}
+            className="group flex items-center gap-3 rounded-2xl px-1.5 py-1 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
           >
-            {getInitials(user?.fullName ?? "")}
-          </div>
+            <span className="block max-w-24 text-right sm:max-w-48">
+              <span className="block truncate text-sm font-semibold text-slate-900">
+                {user?.fullName ?? "ProScript user"}
+              </span>
+              <span className="block truncate text-xs text-slate-500">
+                {roleName}
+              </span>
+            </span>
+
+            <span
+              aria-hidden="true"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white shadow-sm transition group-hover:bg-teal-700"
+            >
+              {getInitials(user?.fullName ?? "")}
+            </span>
+          </Link>
 
           <button
             type="button"

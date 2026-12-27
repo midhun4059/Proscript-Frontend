@@ -30,17 +30,17 @@ export function StockBatchesTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[920px] text-left">
+      <table className="w-full min-w-[840px] text-left">
         <thead>
           <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-            <th className="px-5 py-3">Batch</th>
-            <th className="px-5 py-3">Manufacturer</th>
-            <th className="px-5 py-3">Expiry</th>
-            <th className="px-5 py-3">Purchased</th>
-            <th className="px-5 py-3">Available</th>
-            <th className="px-5 py-3">Purchase price</th>
-            <th className="px-5 py-3">Selling price</th>
-            <th className="px-5 py-3 text-right">View</th>
+            <th className="px-4 py-3">Batch</th>
+            <th className="px-4 py-3">Manufacturer</th>
+            <th className="px-4 py-3">Expiry</th>
+            <th className="px-4 py-3">Purchased</th>
+            <th className="px-4 py-3">Available</th>
+            <th className="px-4 py-3">Purchase price</th>
+            <th className="px-4 py-3">Selling price</th>
+            <th className="px-4 py-3 text-right">View</th>
           </tr>
         </thead>
         <tbody>
@@ -52,7 +52,7 @@ export function StockBatchesTable({
                 key={batch._id}
                 className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"
               >
-                <td className="px-5 py-4">
+                <td className="px-4 py-4">
                   <Link
                     href={`/stock/batches/${batch._id}` as Route}
                     className={cn(
@@ -67,10 +67,10 @@ export function StockBatchesTable({
                     {batch.unitsPerPack} {baseUnitLabel}/pack)
                   </p>
                 </td>
-                <td className="px-5 py-4 text-sm text-slate-600">
+                <td className="px-4 py-4 text-sm text-slate-600">
                   {batch.manufacturer}
                 </td>
-                <td className="px-5 py-4">
+                <td className="px-4 py-4">
                   <p className="text-sm font-medium text-slate-800">
                     {formatStockDate(batch.expiryDate)}
                   </p>
@@ -83,25 +83,25 @@ export function StockBatchesTable({
                     {expiry.label}
                   </span>
                 </td>
-                <td className="px-5 py-4 text-sm text-slate-600">
+                <td className="px-4 py-4 text-sm text-slate-600">
                   {formatStockNumber(batch.quantityPurchased)}{" "}
                   <span className="text-xs text-slate-400">
                     {baseUnitLabel}
                   </span>
                 </td>
-                <td className="px-5 py-4 text-sm font-semibold text-slate-900">
+                <td className="px-4 py-4 text-sm font-semibold text-slate-900">
                   {formatStockNumber(batch.quantityAvailable)}{" "}
                   <span className="text-xs font-normal text-slate-400">
                     {baseUnitLabel}
                   </span>
                 </td>
-                <td className="px-5 py-4 text-sm text-slate-600">
+                <td className="px-4 py-4 text-sm text-slate-600">
                   {formatStockCurrency(batch.purchasePrice)}
                 </td>
-                <td className="px-5 py-4 text-sm font-medium text-slate-800">
+                <td className="px-4 py-4 text-sm font-medium text-slate-800">
                   {formatStockCurrency(batch.sellingPrice)}
                 </td>
-                <td className="px-5 py-4">
+                <td className="px-4 py-4">
                   <div className="flex items-center justify-end">
                     <Link
                       href={`/stock/batches/${batch._id}` as Route}

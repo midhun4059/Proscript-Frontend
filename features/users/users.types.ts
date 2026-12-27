@@ -43,6 +43,15 @@ export type UpdateUserPayload = {
   roleId?: string;
 };
 
+export type VerifyPasswordPayload = {
+  password: string;
+};
+
+export type ChangePasswordPayload = {
+  currentPassword: string;
+  newPassword: string;
+};
+
 export type UsersPagination = {
   totalUsers: number;
   currentPage: number;

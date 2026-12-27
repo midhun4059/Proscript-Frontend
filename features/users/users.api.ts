@@ -2,12 +2,14 @@ import { apiClient } from "@/lib/api/client";
 import type { ApiEnvelope } from "@/lib/api/errors";
 
 import type {
+  ChangePasswordPayload,
   CreateUserPayload,
   ManagedUser,
   RoleOption,
   UpdateUserPayload,
   UsersListResponse,
   UsersQuery,
+  VerifyPasswordPayload,
 } from "./users.types";
 
 export async function getUsers(): Promise<ManagedUser[]> {
@@ -31,6 +33,13 @@ export async function getUserById(userId: string): Promise<ManagedUser> {
   const response = await apiClient.get<ApiEnvelope<ManagedUser>>(
     `/users/${encodeURIComponent(userId)}`,
   );
+
+  return response.data.data;
+}
+
+export async function getCurrentUser(): Promise<ManagedUser> {
+  const response =
+    await apiClient.get<ApiEnvelope<ManagedUser>>("/users/me");
 
   return response.data.data;
 }
@@ -66,6 +75,28 @@ export async function updateUserStatus(
   const response = await apiClient.patch<ApiEnvelope<ManagedUser>>(
     `/users/${encodeURIComponent(userId)}/status`,
     { isActive },
+  );
+
+  return response.data.data;
+}
+
+export async function verifyUserPassword(
+  userId: string,
+  payload: VerifyPasswordPayload,
+): Promise<void> {
+  await apiClient.post<ApiEnvelope<{ verified: boolean }>>(
+    `/users/${encodeURIComponent(userId)}/verify-password`,
+    payload,
+  );
+}
+
+export async function changeUserPassword(
+  userId: string,
+  payload: ChangePasswordPayload,
+): Promise<ManagedUser> {
+  const response = await apiClient.patch<ApiEnvelope<ManagedUser>>(
+    `/users/${encodeURIComponent(userId)}/password`,
+    payload,
   );
 
   return response.data.data;

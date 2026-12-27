@@ -254,6 +254,7 @@ export function PrescriptionCreateView({
           mode="create"
           doctor={mapDoctorHeaderData(doctor, doctorDetail)}
           patient={mapPatientDetailsData(patient)}
+          consultationFeeConfig={doctorDetail?.consultationFee ?? null}
           prescriptionDate={formatTodayPrescriptionDate()}
           submitting={submitting}
           submitError={submitError}

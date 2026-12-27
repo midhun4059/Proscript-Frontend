@@ -400,18 +400,19 @@ export function StockItemsView() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1040px] text-left">
+          <>
+            <div className="hidden overflow-x-auto xl:block">
+              <table className="w-full min-w-[840px] text-left">
               <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                  <th className="px-5 py-3">Item</th>
-                  <th className="px-5 py-3">Category</th>
-                  <th className="px-5 py-3">Base unit</th>
-                  <th className="px-5 py-3">Available stock</th>
-                  <th className="px-5 py-3">Reorder level</th>
-                  <th className="px-5 py-3">Status</th>
+                <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                  <th className="px-3 py-3 sm:pl-5">Item</th>
+                  <th className="px-3 py-3">Category</th>
+                  <th className="px-3 py-3">Base unit</th>
+                  <th className="px-3 py-3">Available stock</th>
+                  <th className="px-3 py-3">Reorder level</th>
+                  <th className="px-3 py-3">Status</th>
                   {showActions ? (
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    <th className="px-3 py-3 text-right sm:pr-5">Actions</th>
                   ) : null}
                 </tr>
               </thead>
@@ -427,7 +428,7 @@ export function StockItemsView() {
                       key={item._id}
                       className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"
                     >
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4 sm:pl-5">
                         <div className="flex items-center gap-3">
                           <span
                             className={cn(
@@ -440,6 +441,7 @@ export function StockItemsView() {
                           <div className="min-w-0">
                             <Link
                               href={`/stock/${item._id}` as Route}
+                              title={item.itemName}
                               className={cn(
                                 "block truncate text-sm font-semibold text-slate-900 transition-colors",
                                 THEME.linkHover,
@@ -453,23 +455,23 @@ export function StockItemsView() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-4">
-                        <p className="text-sm font-medium text-slate-800">
+                      <td className="px-3 py-4">
+                        <p className="whitespace-nowrap text-sm font-medium text-slate-800">
                           {STOCK_CATEGORY_LABELS[item.itemCategory]}
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 whitespace-nowrap text-xs text-slate-500">
                           {item.itemForm
                             ? STOCK_ITEM_FORM_LABELS[item.itemForm]
                             : "Form not specified"}
                         </p>
                       </td>
-                      <td className="px-5 py-4 text-sm text-slate-600">
+                      <td className="px-3 py-4 text-sm text-slate-600">
                         {baseUnitLabel}
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4">
                         <p
                           className={cn(
-                            "text-sm font-semibold",
+                            "whitespace-nowrap text-sm font-semibold",
                             lowStock ? "text-rose-600" : "text-slate-900",
                           )}
                         >
@@ -478,22 +480,22 @@ export function StockItemsView() {
                             {baseUnitLabel}
                           </span>
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 whitespace-nowrap text-xs text-slate-500">
                           of {formatStockNumber(item.totalQuantityPurchased)}{" "}
                           purchased
                         </p>
                       </td>
-                      <td className="px-5 py-4 text-sm font-medium text-slate-800">
+                      <td className="whitespace-nowrap px-3 py-4 text-sm font-medium text-slate-800">
                         {formatStockNumber(item.reorderLevel)}{" "}
                         <span className="text-xs font-normal text-slate-400">
                           {baseUnitLabel}
                         </span>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4">
                         <StatusBadge active={item.isActive} />
                       </td>
                       {showActions ? (
-                        <td className="px-5 py-4">
+                        <td className="px-3 py-4 sm:pr-5">
                           <div className="flex items-center justify-end gap-1">
                             {canViewItem ? (
                               <Link
@@ -553,7 +555,147 @@ export function StockItemsView() {
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+
+            <div className="divide-y divide-slate-100 xl:hidden">
+              {items.map((item) => {
+                const baseUnitLabel = STOCK_BASE_UNIT_LABELS[item.baseUnit];
+                const lowStock =
+                  item.isActive &&
+                  item.totalQuantityAvailable <= item.reorderLevel;
+
+                return (
+                  <article key={item._id} className="p-4 sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className={cn(
+                            "flex size-10 shrink-0 items-center justify-center rounded-xl ring-1",
+                            getStockCategoryClasses(item.itemCategory),
+                          )}
+                        >
+                          <Package className="size-4.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <Link
+                            href={`/stock/${item._id}` as Route}
+                            className={cn(
+                              "block break-words text-sm font-semibold text-slate-900 transition-colors",
+                              THEME.linkHover,
+                            )}
+                          >
+                            {item.itemName}
+                          </Link>
+                          <span className="mt-0.5 inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                            {item.itemCode}
+                          </span>
+                          <p className="mt-1.5 text-xs leading-5 text-slate-500">
+                            {STOCK_CATEGORY_LABELS[item.itemCategory]} •{" "}
+                            {item.itemForm
+                              ? STOCK_ITEM_FORM_LABELS[item.itemForm]
+                              : "Form not specified"}{" "}
+                            • {baseUnitLabel}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <StatusBadge active={item.isActive} />
+                      </div>
+                    </div>
+
+                    <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 px-3.5 py-3 text-xs">
+                      <div className="min-w-0">
+                        <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                          Available stock
+                        </dt>
+                        <dd
+                          className={cn(
+                            "mt-1 break-words text-sm font-semibold",
+                            lowStock ? "text-rose-600" : "text-slate-900",
+                          )}
+                        >
+                          {formatStockNumber(item.totalQuantityAvailable)}{" "}
+                          <span className="text-xs font-normal text-slate-400">
+                            {baseUnitLabel}
+                          </span>
+                        </dd>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          of {formatStockNumber(item.totalQuantityPurchased)}{" "}
+                          purchased
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                          Reorder level
+                        </dt>
+                        <dd className="mt-1 break-words text-sm font-medium text-slate-800">
+                          {formatStockNumber(item.reorderLevel)}{" "}
+                          <span className="text-xs font-normal text-slate-400">
+                            {baseUnitLabel}
+                          </span>
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {showActions ? (
+                      <div className="mt-3 flex items-center justify-end gap-1 border-t border-dashed border-slate-200 pt-2.5">
+                        {canViewItem ? (
+                          <Link
+                            href={`/stock/${item._id}` as Route}
+                            className={cn(
+                              "rounded-lg p-2 text-slate-500 transition",
+                              THEME.iconActionHover,
+                            )}
+                            aria-label={`View ${item.itemName}`}
+                            title="View stock item and batches"
+                          >
+                            <Eye className="size-4" />
+                          </Link>
+                        ) : null}
+                        {canEditItem ? (
+                          <Link
+                            href={`/stock/${item._id}/edit` as Route}
+                            className={cn(
+                              "rounded-lg p-2 text-slate-500 transition",
+                              THEME.iconActionHover,
+                            )}
+                            aria-label={`Edit ${item.itemName}`}
+                            title="Edit stock item"
+                          >
+                            <Pencil className="size-4" />
+                          </Link>
+                        ) : null}
+                        {canManageItemStatus ? (
+                          <button
+                            type="button"
+                            onClick={() => setStatusTarget(item)}
+                            className={cn(
+                              "rounded-lg p-2 transition",
+                              item.isActive
+                                ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                                : "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
+                            )}
+                            aria-label={
+                              item.isActive
+                                ? `Deactivate ${item.itemName}`
+                                : `Activate ${item.itemName}`
+                            }
+                            title={
+                              item.isActive
+                                ? "Deactivate stock item"
+                                : "Activate stock item"
+                            }
+                          >
+                            <Power className="size-4" />
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+          </>
         )}
 
         {items.length > 0 ? (

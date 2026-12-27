@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { Pencil } from "lucide-react";
+import { IndianRupee, Pencil, Stethoscope } from "lucide-react";
 
 import { AccessDeniedCard } from "@/components/ui/access-denied-card";
 import { getDoctorById } from "@/features/appointments/appointments.api";
@@ -313,6 +313,41 @@ export function PrescriptionView({ prescriptionId }: PrescriptionViewProps) {
             )}
             prescriptionDate={formatPrescriptionDate(prescription.createdAt)}
           />
+
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5E7EB] bg-white px-5 py-4 shadow-sm shadow-slate-900/[0.03] sm:px-7">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#155EEF]">
+                <Stethoscope className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
+                  Consultation Fee
+                </p>
+                <p className="mt-0.5 text-[15px] font-semibold text-[#172B4D]">
+                  {prescription.consultationFeeSnapshot?.label ||
+                    (prescription.consultationType === "special"
+                      ? "Special consultation"
+                      : "Normal consultation")}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F4F8FF] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#155EEF] ring-1 ring-[#D6E4FF]">
+                {prescription.consultationType === "special"
+                  ? "Special"
+                  : "Normal"}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[22px] font-bold tracking-tight text-[#153E75]">
+                <IndianRupee className="size-4.5" aria-hidden="true" />
+                {new Intl.NumberFormat("en-IN", {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 2,
+                }).format(
+                  Number(prescription.consultationFeeSnapshot?.amount) || 0,
+                )}
+              </span>
+            </div>
+          </section>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
             {PRESCRIPTION_SECTION_KEYS.map((key) => {

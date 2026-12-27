@@ -270,16 +270,16 @@ export function StockBatchesView() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-left">
+            <table className="w-full min-w-[860px] text-left">
               <thead>
                 <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                  <th className="px-5 py-3">Batch</th>
-                  <th className="px-5 py-3">Stock item</th>
-                  <th className="px-5 py-3">Manufacturer</th>
-                  <th className="px-5 py-3">Expiry</th>
-                  <th className="px-5 py-3">Available</th>
-                  <th className="px-5 py-3">Prices</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="px-3 py-3">Batch</th>
+                  <th className="px-3 py-3">Stock item</th>
+                  <th className="px-3 py-3">Manufacturer</th>
+                  <th className="px-3 py-3">Expiry</th>
+                  <th className="px-3 py-3">Available</th>
+                  <th className="px-3 py-3">Prices</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -295,7 +295,7 @@ export function StockBatchesView() {
                       key={batch._id}
                       className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"
                     >
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4">
                         <Link
                           href={`/stock/batches/${batch._id}` as Route}
                           className={cn(
@@ -311,7 +311,7 @@ export function StockBatchesView() {
                           {baseUnitLabel}/pack)
                         </p>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4">
                         {item ? (
                           <Link
                             href={`/stock/${item._id}` as Route}
@@ -333,10 +333,10 @@ export function StockBatchesView() {
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-5 py-4 text-sm text-slate-600">
+                      <td className="px-3 py-4 text-sm text-slate-600">
                         {batch.manufacturer}
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4">
                         <p className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
                           <CalendarDays className="size-3.5 text-slate-400" />
                           {formatStockDate(batch.expiryDate)}
@@ -350,7 +350,7 @@ export function StockBatchesView() {
                           {expiry.label}
                         </span>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4">
                         <p className="text-sm font-semibold text-slate-900">
                           {formatStockNumber(batch.quantityAvailable)}{" "}
                           <span className="text-xs font-normal text-slate-400">
@@ -362,7 +362,7 @@ export function StockBatchesView() {
                           purchased
                         </p>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4">
                         <p className="text-sm text-slate-700">
                           {formatStockCurrency(batch.purchasePrice)}{" "}
                           <span className="text-xs text-slate-400">
@@ -376,7 +376,7 @@ export function StockBatchesView() {
                           </span>
                         </p>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-3 py-4">
                         <div className="flex items-center justify-end gap-1">
                           <Link
                             href={`/stock/batches/${batch._id}` as Route}

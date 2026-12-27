@@ -1,4 +1,6 @@
 import type {
+  ConsultationFeeConfig,
+  ConsultationType,
   CreatePrescriptionPayload,
   Prescription,
   PrescriptionMedicineItem,
@@ -168,6 +170,55 @@ export type TableRowErrorState = Record<
   MedicineRowErrorMap
 >;
 
+export type ConsultationFeeOption = {
+  type: ConsultationType;
+  label: string;
+  amount: number;
+  available: boolean;
+  helper: string;
+};
+
+function toFeeAmount(value: number | null | undefined): number {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return 0;
+  }
+
+  return Math.round((amount + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * Builds the consultation fee choices available for a doctor. Special
+ * consultation is only selectable when the doctor has enabled it.
+ */
+export function getConsultationFeeOptions(
+  config: ConsultationFeeConfig | null | undefined,
+): ConsultationFeeOption[] {
+  const normalAmount = toFeeAmount(config?.normalFee);
+  const specialFee = toFeeAmount(config?.specialFee);
+  const specialEnabled = config?.isSpecialFeeEnabled === true;
+
+  return [
+    {
+      type: "normal",
+      label: "Normal consultation",
+      amount: normalAmount,
+      available: true,
+      helper: "Standard consultation fee for this doctor.",
+    },
+    {
+      type: "special",
+      label: "Special consultation",
+      amount: specialFee,
+      available: specialEnabled,
+      helper: specialEnabled
+        ? "Priority / special consultation fee."
+        : "Special consultation is not enabled for this doctor.",
+    },
+  ];
+}
+
 export type PrescriptionFormValues = {
   notes: string[];
   diagnosis: string[];
@@ -177,6 +228,7 @@ export type PrescriptionFormValues = {
   generalAdvice: string[];
   medications: MedicineRowDraft[];
   supplements: MedicineRowDraft[];
+  consultationType: ConsultationType;
 };
 
 export type PrescriptionDrafts = Record<SimplePrescriptionSectionKey, string>;
@@ -211,6 +263,7 @@ export type DoctorLike = {
   phoneNumber?: string | null;
   roomNumber?: string | null;
   userId?: { fullName?: string | null; email?: string | null } | string | null;
+  consultationFee?: ConsultationFeeConfig | null;
 };
 
 export type PatientLike = {
@@ -262,6 +315,7 @@ export function createEmptyPrescriptionFormValues(): PrescriptionFormValues {
     generalAdvice: [],
     medications: [],
     supplements: [],
+    consultationType: "normal",
   };
 }
 
@@ -413,6 +467,8 @@ export function mapPrescriptionToFormValues(
     generalAdvice: normalizeStringList(prescription.generalAdvice),
     medications: (prescription.medications ?? []).map(mapEmbeddedItemToRow),
     supplements: (prescription.supplements ?? []).map(mapEmbeddedItemToRow),
+    consultationType:
+      prescription.consultationType === "special" ? "special" : "normal",
   };
 }
 
@@ -448,6 +504,7 @@ export type PrescriptionFieldsPayload = Pick<
   | "generalAdvice"
   | "medications"
   | "supplements"
+  | "consultationType"
 >;
 
 export function buildPrescriptionFieldsPayload(
@@ -462,6 +519,7 @@ export function buildPrescriptionFieldsPayload(
     generalAdvice: trimStringList(values.generalAdvice),
     medications: values.medications.map(toMedicinePayloadItem),
     supplements: values.supplements.map(toMedicinePayloadItem),
+    consultationType: values.consultationType,
   };
 }
 
@@ -547,12 +605,24 @@ function validateMedicineRows(
 
 export function validatePrescriptionFormValues(
   values: PrescriptionFormValues,
+  consultationOptions: ConsultationFeeOption[] = getConsultationFeeOptions(null),
 ): PrescriptionFormValidationResult {
   const rowErrors: TableRowErrorState = {
     medications: {},
     supplements: {},
   };
   let message: string | null = null;
+
+  if (values.consultationType === "special") {
+    const specialOption = consultationOptions.find(
+      (option) => option.type === "special",
+    );
+
+    if (!specialOption?.available) {
+      message =
+        "Special consultation is not enabled for this doctor. Select Normal consultation.";
+    }
+  }
 
   STRING_SECTION_KEYS.forEach((key) => {
     if (message) return;

@@ -26,6 +26,7 @@ import {
 import type { ManagedUser, RoleOption } from "../users.types";
 import type { UserFormValues } from "../users.validation";
 import { getUserRoleId, getUserRoleName } from "../users.utils";
+import { ChangePasswordCard } from "./change-password-card";
 import { UserForm } from "./user-form";
 
 type UserEditViewProps = {
@@ -292,6 +293,8 @@ export function UserEditView({ userId }: UserEditViewProps) {
                 </p>
               ) : null}
             </div>
+
+            <ChangePasswordCard userId={user._id} />
 
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm leading-6 text-slate-500 shadow-sm">
               Saving returns you to the user list. Use the power button above or

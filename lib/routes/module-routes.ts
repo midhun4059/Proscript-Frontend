@@ -15,6 +15,7 @@ const MODULE_ROUTE_OVERRIDES: Record<string, string> = {
   medicine_management: "/medicine",
   package_management: "/package",
   prescription_management: "/prescription",
+  billing_and_checkout: "/billing",
 };
 
 export function getModuleHref(
